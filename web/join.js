@@ -15,7 +15,7 @@ function element(tag, text) {
 }
 
 async function api(suffix = "", quantity) {
-  const options = {headers: {"X-Twiggy-Invite": invite}, credentials: "omit", cache:"no-store"};
+  const options = {headers: {"X-Twiggy-Invite": invite}, credentials: "same-origin", cache:"no-store"};
   if (quantity !== undefined) {
     options.method = "PUT";
     options.headers["Content-Type"] = "application/json";
