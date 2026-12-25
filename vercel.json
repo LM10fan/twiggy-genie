@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{test_*.py,evaluate.py,eval-results.json,twiggy_genie_v1/*.csv,twiggy_genie_v1/intents.json}"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+.git/
+.vercel/
+.env
+.env.*
+.venv*/
+.python/
+.uv-cache/
+**/__pycache__/
+*.sqlite3*

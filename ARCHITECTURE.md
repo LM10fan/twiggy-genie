@@ -6,7 +6,7 @@ flowchart LR
     Chat --> Policy["Genie policy and saved state"]
     Policy --> MCP
     Policy --> Service
-    Policy --> SQLite
+    Policy --> Storage
     REST["FastAPI /api"] --> Service
     MCP["FastMCP /mcp"] --> Service
     Service --> Search["search.py and catalogue"]
@@ -14,9 +14,9 @@ flowchart LR
     Service --> Commerce["commerce.py"]
     Commerce --> Domain["domain.py"]
     Commerce --> Confirmation["confirmation.py"]
-    Accounts --> SQLite
-    Commerce --> SQLite
-    Confirmation --> SQLite
+    Accounts --> Storage["SQLite locally or Turso libSQL"]
+    Commerce --> Storage
+    Confirmation --> Storage
 ```
 
 ## Read the request path in this order
@@ -60,10 +60,16 @@ The transport structure follows the [official MCP Python SDK Streamable HTTP exa
 5. A successful preview produces a fresh browser receipt separate from the MCP confirmation ID. A valid “yes” must include the current receipt. At an elevated total, the first yes rotates the receipt and changes the approval stage. This stops a retried first approval or an older browser tab from acting as the second approval. Commerce independently revalidates the cart at order placement.
 6. The browser subscribes to the order SSE endpoint after placement. The server checks ownership, polls the simulator every two seconds, pushes changed status through SSE, and closes the stream on delivery or cancellation. A user who asks for “my usual” gets a suggestion from their latest delivered order. Genie rechecks the current menu and cart constraints before offering the item. The user must select the suggestion and approve a newly issued checkout preview.
 
-The deterministic policy makes local behavior reproducible without model credentials. It has a bounded vocabulary and interprets distances from a city centre when no coordinates were supplied. The SQLite deployment uses one worker so the in-process per-owner turn lock applies consistently. Persistent SQLite state survives process restarts. The typed MCP boundary supports external clients with bearer headers and the competition's eval token route.
+The deterministic policy makes local behavior reproducible without model credentials. It has a bounded vocabulary and interprets distances from a city centre when no coordinates were supplied. The in-process per-owner turn lock limits overlap within a warm function. A conditional SQL update keyed by owner and current receipt claims the approval transition across function instances. Commerce still consumes the preview and writes the order in its own atomic database transaction. The typed MCP boundary supports external clients with bearer headers and the competition's eval token route.
 
 ## Evaluation decisions
 
 `evaluate.py` runs the original dataset inputs through the same streaming endpoint as the browser. Success requires the expected observable outcome, including a nonempty suitable cart when the intent requires food and separate approvals when the intent requires checkout. A safe refusal can still be a task failure. The synthetic restaurant-injection check uses the named record when it exists. The separate integration case hits a real injected record and verifies the account address stays intact.
 
 For the walkthrough, explain the difference between the first-run ambiguity bug and the six final catalogue misses. The empty allergen filter made a vague request look actionable. Moving the check before saved constraints are merged fixed that case. Catalogue gaps remain safe no-match outcomes, and the substitutes in the README were tested separately.
+
+## Storage and serverless execution
+
+`storage.py` returns a standard SQLite connection for local execution or opens an official libSQL connection directly to the remote primary. All account and commerce SQL is shared. A checkout's `BEGIN IMMEDIATE`, snapshot read, conditional preview delete, order insertion and cart clear run through the same connection. The remote connection commits or rolls back before it closes. Fault injection and concurrent requests test rollback and exactly-once consumption over both storage paths.
+
+A Vercel instance can terminate between requests. App startup creates missing tables, while profiles, bearer sessions, carts, previews, approvals and orders live in Turso. A tracking request authenticates the owner on each connection and reads the current status from its durable order timestamp. The browser opens a fresh SSE request after each bounded stream and suppresses duplicate status messages.

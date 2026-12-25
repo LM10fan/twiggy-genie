@@ -72,15 +72,42 @@ function approval(data) {
 
 async function track(orderId) {
   tracking?.abort();
-  tracking = new AbortController();
-  try {
-    const response = await request(`/api/genie/orders/${orderId}/events`, {signal: tracking.signal});
-    await events(response, (type, data) => {
-      if (type === "order_status") message(`Order update · ${data.status.replaceAll("_", " ")}`);
-      if (type === "expired") error("Sign in to continue tracking.");
-    });
-  } catch (failure) {
-    if (failure.name !== "AbortError") error(failure.message);
+  const controller = new AbortController();
+  tracking = controller;
+  sessionStorage.setItem("twiggy-order", orderId);
+  let previous;
+  let failures = 0;
+  let retryDelay = 750;
+  while (!controller.signal.aborted) {
+    let terminal = false;
+    try {
+      const response = await request(`/api/genie/orders/${orderId}/events`, {signal: controller.signal});
+      await events(response, (type, data) => {
+        if (type === "expired") {
+          error("Sign in to continue tracking.");
+          terminal = true;
+        }
+        if (type !== "order_status") return;
+        if (previous !== data.status) message(`Order update · ${data.status.replaceAll("_", " ")}`);
+        previous = data.status;
+        terminal = ["DELIVERED", "CANCELLED"].includes(data.status);
+      });
+      failures = 0;
+      retryDelay = 750;
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      failures += 1;
+      if (failures >= 5) {
+        error("Order tracking paused. Reload to reconnect.");
+        return;
+      }
+      retryDelay = Math.min(8000, retryDelay * 2);
+    }
+    if (terminal) {
+      sessionStorage.removeItem("twiggy-order");
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, retryDelay));
   }
 }
 
@@ -177,6 +204,12 @@ $("yes").addEventListener("click", () => void send("yes"));
 $("no").addEventListener("click", () => void send("no"));
 $("logout").addEventListener("click", () => {
   sessionStorage.removeItem("twiggy-token");
+  sessionStorage.removeItem("twiggy-order");
   location.reload();
 });
-if (token) openWorkspace().catch(failure => error(failure.message));
+if (token) {
+  openWorkspace().then(() => {
+    const orderId = sessionStorage.getItem("twiggy-order");
+    if (orderId) void track(orderId);
+  }).catch(failure => error(failure.message));
+}

@@ -8,3 +8,6 @@ __pycache__/
 .python/
 .uv-cache/
 .npm-cache/
+.vercel/
+.env.*
+!.env.example

@@ -1,7 +1,7 @@
 """Run with uvicorn server:create_app --factory."""
 import os
 import sqlite3
-from contextlib import asynccontextmanager, closing, contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import Annotated
 
@@ -24,6 +24,7 @@ from api_models import (
 from dataset import load_catalog
 from mcp_tools import build_mcp
 from service import Service
+from storage import open_database, remote_settings
 
 ROOT = Path(__file__).resolve().parent
 AUTH_HEADERS = {"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"}
@@ -37,27 +38,34 @@ def bearer_token(header):
     return token if scheme.casefold() == "bearer" else ""
 
 class Backend:
-    def __init__(self, database):
+    def __init__(self, database, remote_url=None, auth_token=None):
         self.database = database
+        self.remote_url = remote_url
+        self.auth_token = auth_token
         self.catalog = load_catalog(ROOT / "twiggy_genie_v1")
 
     @contextmanager
     def session(self):
-        # Close the connection separately from committing or rolling back writes.
-        with closing(sqlite3.connect(self.database)) as db, db:
-            db.execute("PRAGMA foreign_keys = ON")
+        with open_database(self.database, self.remote_url, self.auth_token) as db:
             yield Service(db, *self.catalog)
 
 def env_list(name):
     return [value.strip() for value in os.environ.get(name, "").split(",") if value.strip()]
 
-def create_app(database=None):
-    backend = Backend(database or os.environ.get("TWIGGY_DATABASE", ROOT / "twiggy.sqlite3"))
+def create_app(database=None, *, backend=None):
+    if backend is None:
+        remote_url, auth_token = remote_settings() if database is None else (None, None)
+        path = database or os.environ.get("TWIGGY_DATABASE", ROOT / "twiggy.sqlite3")
+        backend = Backend(path, remote_url, auth_token)
     allowed_origins = env_list("TWIGGY_MCP_ORIGINS")
     local_hosts = ["localhost", "localhost:*", "127.0.0.1", "127.0.0.1:*", "[::1]", "[::1]:*"]
+    vercel_hosts = []
+    if os.environ.get("VERCEL") == "1":
+        vercel_hosts = [os.environ[key] for key in ("VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL")
+                        if os.environ.get(key)]
     security = TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=local_hosts + env_list("TWIGGY_MCP_HOSTS"),
+        allowed_hosts=local_hosts + vercel_hosts + env_list("TWIGGY_MCP_HOSTS"),
         allowed_origins=allowed_origins,
     )
     mcp = build_mcp(backend, security)

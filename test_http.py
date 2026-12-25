@@ -1,7 +1,9 @@
 """HTTP endpoint and real SDK client integration tests against a temporary database."""
 import asyncio
 import json
-import sqlite3
+import os
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlsplit
 import socket
 import tempfile
 import threading
@@ -15,7 +17,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 from dataset import load_catalog
-from server import ROOT, create_app
+from server import ROOT, Backend, create_app
 
 PROFILE = {"diet": "veg", "allergens": ["peanuts"], "city": "Bengaluru", "budget": 500}
 TOOLS = {
@@ -30,7 +32,11 @@ class HTTPIntegration(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         cls.database = Path(folder.name) / "test.sqlite3"
-        cls.app = create_app(cls.database)
+        remote_url = os.environ.get("TWIGGY_TEST_LIBSQL_URL")
+        if remote_url and urlsplit(remote_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
+            raise RuntimeError("integration writes require a disposable local libSQL server")
+        cls.backend = Backend(cls.database, remote_url)
+        cls.app = create_app(backend=cls.backend)
         listener = socket.socket()
         cls.addClassCleanup(listener.close)
         listener.bind(("127.0.0.1", 0))
@@ -214,8 +220,8 @@ class HTTPIntegration(unittest.TestCase):
         placed = self.chat("yes", receipt)
         order = next(data["order_id"] for kind, data in placed if kind == "order")
         self.assertIn(("outcome", {"kind": "clarify"}), self.chat("my usual"))
-        with sqlite3.connect(self.database) as db:
-            db.execute("UPDATE orders SET created = created - 121 WHERE id = ?", (order,))
+        with self.backend.session() as service:
+            service.db.execute("UPDATE orders SET created = created - 121 WHERE id = ?", (order,))
         tracking = self.client.get(f"/api/genie/orders/{order}/events")
         self.assertIn('"status": "DELIVERED"', tracking.text)
         self.use(self.token(city="Mumbai", budget=10000, allergens=[]))
@@ -238,8 +244,8 @@ class HTTPIntegration(unittest.TestCase):
         add = {"dish_id": dish}
         self.client.post("/api/cart/items", json=add).raise_for_status()
         obsolete = self.client.post("/api/orders/preview").json()["confirmation_id"]
-        with sqlite3.connect(self.database) as db:
-            db.execute("UPDATE previews SET expires = 0")
+        with self.backend.session() as service:
+            service.db.execute("UPDATE previews SET expires = 0")
         checkout = {"confirmed": True, "extra_confirmed": True}
         for value in ("invalid", obsolete):
             response = self.client.post("/api/orders", json=checkout | {"confirmation_id": value})
@@ -253,6 +259,35 @@ class HTTPIntegration(unittest.TestCase):
         self.assertEqual(self.client.post("/api/orders", json=checkout).status_code, 201)
         self.client.post("/api/cart/items", json=add).raise_for_status()
         self.assertEqual(self.client.post("/api/orders", json=checkout).status_code, 400)
+
+    def test_checkout_rolls_back_and_consumes_once_across_connections(self):
+        self.use(self.token(budget=10000))
+        restaurant = self.client.get("/api/restaurants?limit=1").json()[0]
+        self.client.post("/api/cart/items", json={"dish_id": restaurant["matches"][0]["id"]}).raise_for_status()
+        preview = self.client.post("/api/orders/preview").raise_for_status().json()["confirmation_id"]
+        token = self.client.headers["Authorization"].removeprefix("Bearer ")
+        with self.backend.session() as service:
+            service.db.execute(
+                "CREATE TRIGGER reject_test_order BEFORE INSERT ON orders "
+                "BEGIN SELECT RAISE(ABORT, 'test rollback'); END"
+            )
+        try:
+            with self.backend.session() as service:
+                with self.assertRaises(Exception) as failure:
+                    service.place_order(token, preview, confirmed=True)
+                self.assertIn("test rollback", str(failure.exception))
+                self.assertEqual(len(service.view_cart(token)["items"]), 1)
+        finally:
+            with self.backend.session() as service:
+                service.db.execute("DROP TRIGGER reject_test_order")
+
+        def place():
+            with httpx.Client(base_url=self.url, headers={"Authorization": f"Bearer {token}"}) as client:
+                return client.post("/api/orders", json={"confirmation_id": preview, "confirmed": True}).status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: place(), range(2)))
+        self.assertEqual(sorted(results), [201, 400], results)
 
     def test_streamable_http_tools(self):
         self.assertEqual(self.client.post("/mcp").status_code, 401)

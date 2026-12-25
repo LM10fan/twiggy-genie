@@ -97,7 +97,7 @@ The runner sends all 40 original prompts verbatim through the HTTP chat API. It 
 
 ## Verification and feature status
 
-Run `python -m unittest -v`. All 39 tests passed locally. The 33 original tests and six integration tests cover account and commerce routes, all eight MCP tools, invalid, expired and reused checkout IDs, stale and cross-account chat approvals, atomic swaps, catalogue injection resistance, owner-scoped order memory, and order SSE.
+Run `python -m unittest -v`. All 40 tests passed with local SQLite and again with the HTTP integration tests pointed at a separately running libSQL server. The 33 original tests and seven integration tests cover account and commerce routes, all eight MCP tools, invalid, expired and reused checkout IDs, stale and cross-account chat approvals, atomic swaps, catalogue injection resistance, owner-scoped order memory, order SSE, forced checkout rollback, and simultaneous confirmation consumption. Restarting both the application and local libSQL daemon preserved an existing bearer session, profile, and cart. To reproduce the remote integration run, point `TWIGGY_TEST_LIBSQL_URL` at a disposable loopback `sqld` server and run the same suite.
 
 | Brief item | Status |
 | --- | --- |
@@ -113,17 +113,21 @@ Run `python -m unittest -v`. All 39 tests passed locally. The 33 original tests 
 
 Genie collects approvals in separate turns. External MCP clients hold the bearer token and must collect the human's approval before submitting the checkout flags. The catalogue uses synthetic allergen labels and assumes dish availability because the dataset lacks dish-level availability. Rate limiting is pending for the public signup, login, and evaluation token routes.
 
-## Deploy after approval
+## Deployment on Vercel Hobby with Turso Free
 
-The prepared Render Blueprint in `render.yaml` uses a single Starter web service in Singapore, one Uvicorn worker, a 1 GB persistent disk mounted at `/opt/render/project/src/storage`, and `/healthz` readiness checks. The start command adds the provider's public hostname to the MCP allowlist. Keep SQLite in the mounted directory across deployments.
+[Public app](https://twiggy-genie-eight-ochre.vercel.app/) · [MCP endpoint](https://twiggy-genie-eight-ochre.vercel.app/mcp)
 
-1. After approval, create a fresh public GitHub repository named `twiggy-genie` under the approved owner and push local `main`. Leave the remote empty before pushing the existing history. [GitHub import instructions](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
-2. In Render, choose **New → Blueprint**, connect the new repository, and review the service and disk before applying. The estimate is US$7/month for Starter plus US$0.25/month for the 1 GB disk on a Hobby workspace, before taxes and any metered overages. The brief's FAQ points participants to free tiers. Confirm paid hosting is acceptable if that wording is a competition constraint. Free Render compute has ephemeral local storage. [Render pricing](https://render.com/pricing) · [Persistent disk behavior](https://render.com/docs/disks)
-3. Record the allocated HTTPS URL and its `/mcp` endpoint. Run the smoke checks below on the public URL and keep the app running through January 31. Submit the public GitHub repository URL and the app's root URL only after verification and approval.
+The public deployment passed an incognito browser check and an external MCP SDK check. HTTP smoke tests verified streamed approvals, a reconnecting tracking client, cancellation, cross-user isolation, and exactly one successful order when two requests raced to consume the same preview. A fresh production redeploy retained the prior bearer, cart, and order through Turso.
 
-For a Docker host, the included `Dockerfile` and `compose.yaml` start one Uvicorn worker and mount the SQLite database on the named `twiggy-data` volume. On a Docker host, copy `.env.example` to `.env`, set `TWIGGY_MCP_HOSTS` to the exact public hostname, and run `docker compose up -d --build`. Put port 8000 behind an HTTPS reverse proxy that preserves the public Host header and disables response buffering for chat and order events. Leave the volume mounted across restarts and keep a database backup. The health check at `/healthz` verifies that the app can read the database.
+`app.py` exports the same FastAPI app for Vercel's Python runtime. Local Uvicorn and Compose continue to default to an on-disk SQLite database. On Vercel, the runtime defaults to Turso and requires both credentials at startup. The deployed source contains no credentials or local database.
 
-A fresh Chrome context on localhost completed demo sign-in, cart edits, both approvals, placement, and the pushed cancellation update. MCP Inspector discovered every typed tool independently, and a separate restart check verified that the session and cart persisted. Before submitting, repeat the browser and MCP checks on the public URL and verify its mounted storage. A fresh local Git repository is prepared. Public deployment, GitHub publication, and the AccioJob submission are pending approval. Docker is unavailable in the development workspace.
+1. Use a Vercel Hobby project and a Turso Free libSQL database. The Marketplace integration places `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the project's server environment. Keep a database-scoped read/write token in Vercel's sensitive variables. `TWIGGY_MCP_HOSTS` is only needed for additional custom aliases.
+2. Deploy with the FastAPI preset from the repository root. `vercel.json` allows up to 60 seconds per invocation. Order tracking sends the current status and changes over a 25-second stream. The browser reconnects after normal stream closure or transient errors and restores the active order after a tab reload.
+3. Verify the public root, `/healthz`, and authenticated `/mcp` with a fresh client. Keep the same Turso database bound across redeploys. A new release must still recognize an existing bearer token and show the same cart.
+
+The deployment uses free plans within their quotas. Cold Vercel instances must import Python and initialize database connections, so the first request after idle can be slower than the warm localhost benchmark. Tracking can briefly pause while it reconnects to a new invocation. No local filesystem contents are needed across invocations. [Vercel FastAPI runtime](https://vercel.com/docs/frameworks/backend/fastapi) · [Turso on Vercel](https://vercel.com/marketplace/tursocloud/database)
+
+The Docker Compose deployment remains available for local or self-hosted SQLite and keeps data in the named `twiggy-data` volume. Public GitHub publication and the AccioJob submission are separate steps.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the request path, confirmation design, and data model.
 

@@ -40,6 +40,16 @@ class Genie:
                 (self.owner, json.dumps(self.state)),
             )
 
+    def claim_approval(self, receipt):
+        """Apply an approval transition only if this receipt is still current."""
+        with self.service_factory() as service:
+            changed = service.db.execute(
+                "UPDATE genie_state SET state = ? WHERE owner = ? "
+                "AND json_extract(state, '$.approval.receipt') = ?",
+                (json.dumps(self.state), self.owner, receipt),
+            )
+            return changed.rowcount == 1
+
     async def call(self, name, **arguments):
         # Trace inputs except the bearer credential and one-use checkout ID.
         visible = {key: value for key, value in arguments.items() if key != "confirmation_id"}
@@ -104,12 +114,14 @@ class Genie:
             return await self.reply("Open a current preview before confirming.", "clarify")
         if approval["stage"] == 1 and approval["extra"]:
             approval.update(stage=2, receipt=token_urlsafe(18))
-            self.save()
+            if not self.claim_approval(receipt):
+                return await self.reply("That approval has already changed. Open a current preview.", "clarify")
             await self.emit("approval", {"receipt": approval["receipt"], "stage": 2})
             return await self.reply("This total exceeds your profile budget or ₹2,000. Do you approve the extra spend? Reply yes again.", "extra_approval")
 
         self.state.pop("approval")
-        self.save()
+        if not self.claim_approval(receipt):
+            return await self.reply("That approval has already changed. Open a current preview.", "clarify")
         try:
             order = await self.call("place_order", confirmation_id=approval["id"], confirmed=True,
                                     extra_confirmed=approval["stage"] == 2)

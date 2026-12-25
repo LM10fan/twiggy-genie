@@ -100,7 +100,8 @@ def attach_genie(app, backend, authenticate, assets):
 
         async def changes():
             previous = None
-            while True:
+            deadline = asyncio.get_running_loop().time() + 25
+            while asyncio.get_running_loop().time() < deadline:
                 try:
                     with backend.session() as service:
                         status = service.track_order(token, order_id)["status"]
@@ -113,5 +114,6 @@ def attach_genie(app, backend, authenticate, assets):
                 if status in {"DELIVERED", "CANCELLED"}:
                     return
                 await asyncio.sleep(2)
+            yield event("reconnect", {})
 
         return stream(changes())
