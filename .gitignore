@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.env
+*.sqlite3
+*.sqlite3-*
+.DS_Store
+.venv-server/
+.python/
+.uv-cache/
+.npm-cache/

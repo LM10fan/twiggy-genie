@@ -1,0 +1,14 @@
+services:
+  twiggy:
+    build: .
+    environment:
+      TWIGGY_MCP_HOSTS: ${TWIGGY_MCP_HOSTS:-}
+      TWIGGY_MCP_ORIGINS: ${TWIGGY_MCP_ORIGINS:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - twiggy-data:/data
+    restart: unless-stopped
+
+volumes:
+  twiggy-data:

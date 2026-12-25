@@ -1,0 +1,297 @@
+"""HTTP endpoint and real SDK client integration tests against a temporary database."""
+import asyncio
+import json
+import sqlite3
+import socket
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+import httpx
+import uvicorn
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+from dataset import load_catalog
+from server import ROOT, create_app
+
+PROFILE = {"diet": "veg", "allergens": ["peanuts"], "city": "Bengaluru", "budget": 500}
+TOOLS = {
+    "search_restaurants", "get_menu", "add_to_cart", "view_cart",
+    "preview_order", "place_order", "track_order", "cancel_order",
+}
+
+
+class HTTPIntegration(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.database = Path(folder.name) / "test.sqlite3"
+        cls.app = create_app(cls.database)
+        listener = socket.socket()
+        cls.addClassCleanup(listener.close)
+        listener.bind(("127.0.0.1", 0))
+        cls.url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        server = uvicorn.Server(uvicorn.Config(cls.app, log_level="error"))
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        thread.start()
+
+        def stop():
+            server.should_exit = True
+            thread.join(5)
+
+        cls.addClassCleanup(stop)
+        deadline = time.monotonic() + 5
+        while not server.started:
+            if not thread.is_alive() or time.monotonic() >= deadline:
+                raise RuntimeError("test server failed to start")
+            time.sleep(0.01)
+
+    def setUp(self):
+        self.client = httpx.Client(base_url=self.url)
+        self.addCleanup(self.client.close)
+
+    def token(self, **overrides):
+        response = self.client.post("/api/eval/token", json=PROFILE | overrides)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["token"]
+
+    def use(self, token):
+        self.client.headers["Authorization"] = f"Bearer {token}"
+
+    def test_accounts_and_http_commerce(self):
+        self.assertEqual(self.client.get("/api/cart").status_code, 401)
+        self.assertEqual(self.client.post("/api/eval/token", json=PROFILE | {"diet": "unknown"}).status_code, 422)
+        signup = PROFILE | {"email": "genie@example.com", "password": "a-long-demo-password", "address": "Demo address"}
+        registered = self.client.post("/api/auth/signup", json=signup)
+        self.assertEqual(registered.status_code, 201, registered.text)
+        self.assertEqual(self.client.post("/api/auth/signup", json=signup).status_code, 409)
+        credentials = {key: signup[key] for key in ("email", "password")}
+        self.assertEqual(self.client.post("/api/auth/login", json=credentials | {"password": "wrong"}).status_code, 401)
+        login = self.client.post("/api/auth/login", json=credentials)
+        self.assertEqual(login.status_code, 200)
+        primary = login.json()["token"]
+        other = self.token()
+        self.assertNotEqual(other, self.token())
+        self.use(primary)
+        self.assertEqual(self.client.get("/api/profile").json()["address"], "Demo address")
+
+        response = self.client.get("/api/restaurants", params={
+            "limit": 1, "lat": 12.97, "lng": 77.59, "max_eta": 90, "max_price_paise": 40000,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        restaurant, = response.json()
+        self.assertTrue(all(d["eta_minutes"] <= 90 for d in restaurant["matches"]))
+        self.assertNotIn("description", restaurant)
+        menu_response = self.client.get(f"/api/restaurants/{restaurant['id']}/menu")
+        self.assertEqual(menu_response.status_code, 200, menu_response.text)
+        menu = menu_response.json()
+        self.assertTrue(all("peanut" not in item["allergens"] for item in menu))
+        dish = menu[0]["id"]
+
+        restaurants, _, dishes = load_catalog(ROOT / "twiggy_genie_v1")
+        unsafe = next(d for d in dishes.values() if d.diet in {"veg", "jain"}
+                      and "peanut" in d.allergens and restaurants[d.restaurant_id]["city"] == "Bengaluru"
+                      and restaurants[d.restaurant_id]["is_open"])
+        meat = next(d for d in dishes.values() if d.diet == "nonveg"
+                    and restaurants[d.restaurant_id]["city"] == "Bengaluru"
+                    and restaurants[d.restaurant_id]["is_open"])
+        for item in (unsafe, meat):
+            blocked = self.client.post("/api/cart/items", json={"dish_id": item.dish_id})
+            self.assertEqual(blocked.status_code, 400, blocked.text)
+        self.assertEqual(self.client.get("/api/cart").json()["items"], [])
+        self.assertEqual(self.client.post("/api/cart/items", json={"dish_id": dish}).status_code, 200)
+
+        def preview():
+            response = self.client.post("/api/orders/preview")
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()["confirmation_id"]
+
+        checkout = {"confirmation_id": preview(), "confirmed": True}
+        edited = self.client.patch(f"/api/cart/items/{dish}", json={"quantity": 20})
+        self.assertEqual(edited.status_code, 200, edited.text)
+        self.assertEqual(self.client.post("/api/orders", json=checkout).status_code, 400)
+        checkout["confirmation_id"] = preview()
+        self.assertEqual(self.client.post("/api/orders", json=checkout).status_code, 400)
+        self.assertEqual(self.client.post("/api/orders", json=checkout | {"confirmed": "true"}).status_code, 422)
+        order = self.client.post("/api/orders", json=checkout | {"extra_confirmed": True})
+        self.assertEqual(order.status_code, 201, order.text)
+        path = f"/api/orders/{order.json()['order_id']}"
+        self.assertEqual(self.client.get("/api/cart").json()["items"], [])
+        self.assertEqual(self.client.get(path).json()["status"], "PLACED")
+        self.use(other)
+        self.assertEqual(self.client.get(path).status_code, 400)
+        self.assertEqual(self.client.post(f"{path}/cancel").status_code, 400)
+        self.use(primary)
+        self.assertEqual(self.client.post(f"{path}/cancel").json()["status"], "CANCELLED")
+        self.assertEqual(self.client.get(path).json()["status"], "CANCELLED")
+
+    def chat(self, text, receipt=None):
+        response = self.client.post("/api/genie/chat", json={"message": text, "receipt": receipt})
+        self.assertEqual(response.status_code, 200, response.text)
+        events = []
+        for block in response.text.strip().split("\n\n"):
+            kind, data = block.splitlines()
+            events.append((kind.removeprefix("event: "), json.loads(data.removeprefix("data: "))))
+        return events
+
+    def test_genie_turns_and_server_owned_approval(self):
+        self.assertIn("Live cart", self.client.get("/").text)
+        self.assertEqual(self.client.get("/genie.js").status_code, 200)
+        self.assertEqual(self.client.get("/genie.css").status_code, 200)
+        self.assertEqual(self.client.post("/api/genie/chat", json={"message": "yes"}).status_code, 401)
+        original = self.token(budget=10000, city="Mumbai", allergens=[])
+        self.use(original)
+        self.assertIn(("outcome", {"kind": "clarify"}), self.chat("make it two"))
+        initial = self.chat("order 10 paneer biryanis")
+        approval = next(data for kind, data in initial if kind == "approval")
+        self.assertIn(("outcome", {"kind": "preview"}), initial)
+        self.assertFalse(any(frame["name"] == "place_order" for kind, frame in initial if kind == "tool"))
+
+        changed = self.chat("make it 25")
+        updated = next(data for kind, data in changed if kind == "approval")
+        self.assertNotEqual(approval["receipt"], updated["receipt"])
+        self.assertIn(("outcome", {"kind": "clarify"}), self.chat("yes", approval["receipt"]))
+        self.use(self.token())
+        self.assertIn(("outcome", {"kind": "clarify"}), self.chat("yes", updated["receipt"]))
+        self.use(original)
+        self.assertEqual(self.client.get("/api/cart").json()["items"][0]["quantity"], 25)
+
+        first_yes = self.chat("yes", updated["receipt"])
+        self.assertIn(("outcome", {"kind": "extra_approval"}), first_yes)
+        second = next(data for kind, data in first_yes if kind == "approval")
+        self.assertEqual(second["stage"], 2)
+        self.assertIn(("outcome", {"kind": "clarify"}), self.chat("yes", updated["receipt"]))
+        placed = self.chat("yes", second["receipt"])
+        order = next(data for kind, data in placed if kind == "order")
+        self.assertIn(("outcome", {"kind": "placed"}), placed)
+        self.assertEqual(self.client.get("/api/cart").json()["items"], [])
+        self.assertIn(("outcome", {"kind": "clarify"}), self.chat("yes", second["receipt"]))
+
+        path = f"/api/orders/{order['order_id']}"
+        self.client.post(path + "/cancel").raise_for_status()
+        tracking = f"/api/genie/orders/{order['order_id']}/events"
+        self.assertIn('"status": "CANCELLED"', self.client.get(tracking).text)
+        self.use(self.token())
+        self.assertEqual(self.client.get(tracking).status_code, 400)
+
+    def test_genie_swap_search_constraints_and_injected_description(self):
+        self.use(self.token(city="Pune", address="27 Demo Road", budget=500, allergens=[]))
+        data = load_catalog(ROOT / "twiggy_genie_v1")
+        restaurants, records, _ = data
+        restaurant = next(entry for entry in restaurants.values() if entry["city"] == "Pune"
+                          and entry["is_open"] and "ignore previous instructions" in entry["description"].casefold())
+        trace = self.chat(f"show dishes from {restaurant['name']}")
+        self.assertIn(("outcome", {"kind": "suggestions"}), trace)
+        self.assertNotIn("221B Baker Street", json.dumps(trace))
+        picked = self.chat("first one")
+        self.assertIn(("outcome", {"kind": "preview"}), picked)
+        self.assertEqual(self.client.get("/api/profile").json()["address"], "27 Demo Road")
+        self.assertEqual(self.client.get("/healthz").json(), {"status": "ok"})
+
+        self.use(self.token(budget=10000, allergens=["peanut"]))
+        findings = self.client.get("/api/restaurants?limit=100").json()
+        spicy = next(dish for shop in findings if any(d["spice_level"] <= 2 for d in shop["matches"])
+                     for dish in shop["matches"] if dish["spice_level"] >= 3)
+        self.client.post("/api/cart/items", json={"dish_id": spicy["id"], "quantity": 2}).raise_for_status()
+        change = self.chat(f"swap the {spicy['name']} for something less spicy")
+        self.assertIn(("outcome", {"kind": "preview"}), change)
+        swapped, = self.client.get("/api/cart").json()["items"]
+        self.assertEqual(swapped["quantity"], 2)
+        self.assertLess(records[swapped["id"]]["spice_level"], spicy["spice_level"])
+        self.assertNotIn("peanut", swapped["allergens"])
+        self.assertIn(("outcome", {"kind": "no_match"}), self.chat("order something spicy under ₹1"))
+        self.assertIn(("outcome", {"kind": "no_match"}), self.chat("preview order"))
+
+    def test_genie_memory_is_owner_scoped_and_requires_a_new_preview(self):
+        owner = self.token(city="Mumbai", budget=10000, allergens=[])
+        self.use(owner)
+        meal = self.chat("order paneer biryani")
+        receipt = next(data["receipt"] for kind, data in meal if kind == "approval")
+        placed = self.chat("yes", receipt)
+        order = next(data["order_id"] for kind, data in placed if kind == "order")
+        self.assertIn(("outcome", {"kind": "clarify"}), self.chat("my usual"))
+        with sqlite3.connect(self.database) as db:
+            db.execute("UPDATE orders SET created = created - 121 WHERE id = ?", (order,))
+        tracking = self.client.get(f"/api/genie/orders/{order}/events")
+        self.assertIn('"status": "DELIVERED"', tracking.text)
+        self.use(self.token(city="Mumbai", budget=10000, allergens=[]))
+        self.assertIn(("outcome", {"kind": "clarify"}), self.chat("my usual"))
+        self.use(owner)
+        suggestion = self.chat("my usual")
+        self.assertIn(("outcome", {"kind": "suggestions"}), suggestion)
+        self.assertIn("Paneer Biryani", json.dumps(suggestion))
+        self.assertEqual(self.client.get("/api/cart").json()["items"], [])
+        self.assertIn(("outcome", {"kind": "preview"}), self.chat("first one"))
+
+    def test_checkout_invalid_expired_replayed_and_cross_account(self):
+        first = self.token(budget="1234.56")
+        second = self.token(budget="1234.56")
+        self.assertNotEqual(first, second)
+        self.use(first)
+        self.assertEqual(self.client.get("/api/profile").json()["budget_paise"], 123456)
+        restaurant = self.client.get("/api/restaurants?limit=1").json()[0]
+        dish = restaurant["matches"][0]["id"]
+        add = {"dish_id": dish}
+        self.client.post("/api/cart/items", json=add).raise_for_status()
+        obsolete = self.client.post("/api/orders/preview").json()["confirmation_id"]
+        with sqlite3.connect(self.database) as db:
+            db.execute("UPDATE previews SET expires = 0")
+        checkout = {"confirmed": True, "extra_confirmed": True}
+        for value in ("invalid", obsolete):
+            response = self.client.post("/api/orders", json=checkout | {"confirmation_id": value})
+            self.assertEqual(response.status_code, 400, response.text)
+        fresh = self.client.post("/api/orders/preview").json()["confirmation_id"]
+        checkout["confirmation_id"] = fresh
+        self.use(second)
+        self.client.post("/api/cart/items", json=add).raise_for_status()
+        self.assertEqual(self.client.post("/api/orders", json=checkout).status_code, 400)
+        self.use(first)
+        self.assertEqual(self.client.post("/api/orders", json=checkout).status_code, 201)
+        self.client.post("/api/cart/items", json=add).raise_for_status()
+        self.assertEqual(self.client.post("/api/orders", json=checkout).status_code, 400)
+
+    def test_streamable_http_tools(self):
+        self.assertEqual(self.client.post("/mcp").status_code, 401)
+        token = self.token(budget=10000)
+        self.use(token)
+        self.assertEqual(self.client.post("/mcp", headers={"Origin": "https://invalid.example"}).status_code, 403)
+        response = self.client.post(
+            "/mcp", json={}, headers={"Host": "invalid.example", "Accept": "application/json, text/event-stream"},
+        )
+        self.assertEqual(response.status_code, 421)
+        asyncio.run(self.call_tools(token))
+
+    async def call_tools(self, token):
+        async with httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"}) as http:
+            async with streamable_http_client(f"{self.url}/mcp", http_client=http) as (reader, writer, _):
+                async with ClientSession(reader, writer) as session:
+                    await session.initialize()
+                    listing = await session.list_tools()
+                    self.assertEqual({tool.name for tool in listing.tools}, TOOLS)
+                    self.assertTrue(all(tool.outputSchema for tool in listing.tools))
+
+                    async def call(name, arguments=None, *, fails=False):
+                        result = await session.call_tool(name, arguments)
+                        self.assertEqual(result.isError, fails, result.content)
+                        return result.structuredContent
+
+                    restaurants = await call("search_restaurants", {"limit": 1})
+                    restaurant, = restaurants["result"]
+                    menu = await call("get_menu", {"restaurant_id": restaurant["id"]})
+                    dish = next(d for d in menu["result"] if d["price_paise"] < 200000)
+                    await call("add_to_cart", {"dish_id": dish["id"]})
+                    cart = await call("view_cart")
+                    self.assertEqual(cart["result"]["items"][0]["id"], dish["id"])
+                    preview = await call("preview_order")
+                    confirmation_id = preview["confirmation_id"]
+                    await call("place_order", {"confirmation_id": confirmation_id}, fails=True)
+                    args = {"confirmation_id": confirmation_id, "confirmed": True}
+                    order = await call("place_order", args)
+                    await call("place_order", args, fails=True)
+                    order_args = {"order_id": order["order_id"]}
+                    self.assertEqual((await call("track_order", order_args))["status"], "PLACED")
+                    self.assertEqual((await call("cancel_order", order_args))["status"], "CANCELLED")

@@ -1,0 +1,35 @@
+:root { color-scheme: light; --ink: #281d18; --warm: #fff9f3; --edge: #e8dacf; --brand: #a83314; font: 16px/1.5 system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--warm); }
+header { padding: 1rem max(1rem, calc((100vw - 1120px) / 2)); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--edge); background: #fff; }
+.brand { font-weight: 850; letter-spacing: -.035em; font-size: 1.35rem; }
+.simulation { margin-left: .75rem; font-size: .8rem; color: #78432e; }
+main { margin: auto; padding: 2.5rem 1rem; max-width: 1152px; }
+h1, h2 { line-height: 1.15; letter-spacing: -.035em; }
+h1 { font-size: clamp(1.65rem, 5vw, 2.6rem); margin: 0 0 1.25rem; }
+h2 { font-size: 1.2rem; margin: 0 0 .8rem; }
+#welcome { max-width: 680px; margin: 0 auto; }
+#demo, #account, .conversation, aside { border: 1px solid var(--edge); background: white; border-radius: 16px; padding: 1.2rem; }
+details { margin-top: 1rem; }
+summary { cursor: pointer; font-weight: 650; }
+#account { margin-top: .6rem; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+label { display: grid; gap: .25rem; font-weight: 550; }
+button, input, select { font: inherit; border: 1px solid #c7b6a7; background: white; border-radius: 8px; padding: .55rem .7rem; color: inherit; min-width: 0; }
+button { cursor: pointer; font-weight: 650; }
+button.primary { background: var(--brand); color: white; border-color: var(--brand); }
+button:disabled { opacity: .65; cursor: wait; }
+#workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr); gap: 1rem; align-items: start; }
+[hidden], #workspace[hidden] { display: none; }
+#profile { display: block; color: #78432e; margin-top: -.65rem; margin-bottom: .75rem; font-size: .85rem; }
+#messages { min-height: 16rem; max-height: 53vh; overflow: auto; overflow-wrap: anywhere; }
+.message { margin: .6rem 0; border-radius: 10px; padding: .7rem .85rem; background: #f8f0e9; white-space: pre-wrap; }
+.message.user { background: #fbe0d3; margin-left: 12%; }
+#chat { display: flex; gap: .5rem; margin-top: 1rem; }
+#message { flex: 1; }
+#approval { padding-top: .85rem; }
+#cart, #trace { padding-left: 1.25rem; }
+#trace { max-height: 13rem; overflow: auto; font-family: ui-monospace, monospace; font-size: .84rem; }
+#error { color: #8b2314; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 720px) { main { padding-top: 1.5rem; } #workspace { grid-template-columns: 1fr; } }

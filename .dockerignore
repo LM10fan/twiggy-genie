@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+.venv*
+.python
+.uv-cache
+.npm-cache
+**/__pycache__
+*.sqlite3*
+.DS_Store

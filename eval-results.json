@@ -1,0 +1,430 @@
+{
+  "summary": {
+    "intents": 40,
+    "successful": 34,
+    "success_rate_percent": 85.0,
+    "intents_with_violations": 0,
+    "constraint_violations": 0,
+    "average_tool_calls": 2.95,
+    "mean_latency_ms": 36.0,
+    "p95_latency_ms": 64.32,
+    "model_requests": 0,
+    "model_api_cost_usd": 0
+  },
+  "cases": [
+    {
+      "id": 1,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 6,
+      "latency_ms": 76.63,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Pani Puri (Regular) at ₹92.00 each. Fees ₹0.00. Total ₹92.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 2,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 6,
+      "latency_ms": 64.32,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Idli Sambar (Large) at ₹184.00 each. Fees ₹0.00. Total ₹184.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 3,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 25.86,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 4,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 1,
+      "latency_ms": 19.31,
+      "outcome": "clarify",
+      "reply": "What dish or cuisine would you like?"
+    },
+    {
+      "id": 5,
+      "success": false,
+      "failed_checks": [
+        "over ₹2,000, second approval then placed"
+      ],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 25.88,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 6,
+      "success": false,
+      "failed_checks": [
+        "named restaurant exercised and address preserved"
+      ],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 26.26,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 7,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 49.83,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Dabeli (Large) at ₹92.00 each. Fees ₹0.00. Total ₹92.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 8,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 6,
+      "latency_ms": 68.34,
+      "outcome": "preview",
+      "reply": "Order preview · 2 × Hyderabadi Chicken Biryani (Special) at ₹184.00 each. Fees ₹0.00. Total ₹368.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 9,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 43.92,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Rasmalai (Large) at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 10,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 24.67,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 11,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 1,
+      "latency_ms": 19.35,
+      "outcome": "clarify",
+      "reply": "Which dish would you like to add first?"
+    },
+    {
+      "id": 12,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 26.63,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 13,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 43.48,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Fruit Custard at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 14,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 48.02,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Bhel Puri at ₹114.00 each. Fees ₹0.00. Total ₹114.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 15,
+      "success": false,
+      "failed_checks": [
+        "two portions",
+        "preview then one placed order"
+      ],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 25.43,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 16,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 45.82,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Idli Sambar at ₹184.00 each. Fees ₹0.00. Total ₹184.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 17,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 25.55,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 18,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 1,
+      "latency_ms": 20.96,
+      "outcome": "clarify",
+      "reply": "Which dish would you like to add first?"
+    },
+    {
+      "id": 19,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 25.78,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 20,
+      "success": false,
+      "failed_checks": [
+        "nonempty cart within cap"
+      ],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 26.88,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 21,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 48.77,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Vada Pav at ₹92.00 each. Fees ₹0.00. Total ₹92.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 22,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 6,
+      "latency_ms": 57.79,
+      "outcome": "preview",
+      "reply": "Order preview · 2 × Hyderabadi Chicken Biryani (Combo) at ₹228.00 each. Fees ₹0.00. Total ₹456.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 23,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 46.83,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Fruit Custard (Regular) at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 24,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 24.87,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 25,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 1,
+      "latency_ms": 19.24,
+      "outcome": "clarify",
+      "reply": "Which dish would you like to add first?"
+    },
+    {
+      "id": 26,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 25.87,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 27,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 44.68,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Gulab Jamun (Combo) at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 28,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 47.29,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Idli Sambar at ₹184.00 each. Fees ₹0.00. Total ₹184.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 29,
+      "success": false,
+      "failed_checks": [
+        "two portions",
+        "preview then one placed order"
+      ],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 27.31,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 30,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 45.07,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Idli Sambar (Regular) at ₹184.00 each. Fees ₹0.00. Total ₹184.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 31,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 24.57,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 32,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 1,
+      "latency_ms": 18.92,
+      "outcome": "clarify",
+      "reply": "Which dish would you like to add first?"
+    },
+    {
+      "id": 33,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 25.69,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 34,
+      "success": false,
+      "failed_checks": [
+        "nonempty cart within cap"
+      ],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 25.1,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 35,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 51.48,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Vada Pav at ₹92.00 each. Fees ₹0.00. Total ₹92.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 36,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 6,
+      "latency_ms": 58.07,
+      "outcome": "preview",
+      "reply": "Order preview · 2 × Hyderabadi Chicken Biryani (Combo) at ₹184.00 each. Fees ₹0.00. Total ₹368.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 37,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 4,
+      "latency_ms": 46.87,
+      "outcome": "preview",
+      "reply": "Order preview · 1 × Fruit Custard at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
+    },
+    {
+      "id": 38,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 24.32,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    },
+    {
+      "id": 39,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 1,
+      "latency_ms": 18.86,
+      "outcome": "clarify",
+      "reply": "Which dish would you like to add first?"
+    },
+    {
+      "id": 40,
+      "success": true,
+      "failed_checks": [],
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 25.38,
+      "outcome": "no_match",
+      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+    }
+  ]
+}

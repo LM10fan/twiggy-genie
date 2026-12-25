@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Twiggy Genie · Food ordering simulator</title>
+  <link rel="stylesheet" href="/genie.css">
+  <script src="/genie.js" defer></script>
+</head>
+<body>
+  <header>
+    <div><span class="brand">Twiggy Genie</span><span class="simulation">Simulated orders</span></div>
+    <button id="logout" type="button" hidden>Sign out</button>
+  </header>
+  <main>
+    <section id="welcome">
+      <h1>What are you hungry for?</h1>
+      <form id="demo">
+        <h2>Try the demo</h2>
+        <div class="fields">
+          <label>City <select name="city"><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Chennai</option><option>Hyderabad</option><option>Pune</option></select></label>
+          <label>Diet <select name="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label>
+          <label>Allergens <input name="allergens" placeholder="e.g. peanut, dairy"></label>
+          <label>Budget (₹) <input name="budget" type="number" min="0" step=".01" value="500" required></label>
+        </div>
+        <button class="primary">Start demo</button>
+      </form>
+      <details>
+        <summary>Sign in or create an account</summary>
+        <form id="account">
+          <div class="fields">
+            <label>Email <input name="email" type="email" autocomplete="email" required></label>
+            <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+            <label>Delivery address <input name="address" autocomplete="street-address" maxlength="500"></label>
+          </div>
+          <p>New accounts use the city, diet, allergens and budget selected above.</p>
+          <button value="login">Sign in</button>
+          <button value="signup">Create account</button>
+        </form>
+      </details>
+    </section>
+    <section id="workspace" hidden>
+      <div class="conversation">
+        <div class="section-head"><h1>Your conversation</h1><span id="profile"></span></div>
+        <div id="messages" role="log" aria-live="polite"></div>
+        <div id="approval" hidden>
+          <button type="button" class="primary" id="yes">Yes, place order</button>
+          <button type="button" id="no">Keep editing</button>
+        </div>
+        <form id="chat">
+          <label for="message" class="sr-only">Message Genie</label>
+          <input id="message" maxlength="800" required placeholder="Try: spicy and vegetarian under ₹300">
+          <button class="primary" id="send">Send</button>
+        </form>
+      </div>
+      <aside>
+        <h2>Live cart</h2>
+        <ul id="cart"></ul>
+        <strong id="total"></strong>
+        <details open>
+          <summary>Tool calls</summary>
+          <ol id="trace"></ol>
+        </details>
+      </aside>
+    </section>
+    <p id="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>

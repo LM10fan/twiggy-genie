@@ -1,0 +1,69 @@
+# Twiggy Genie architecture and walkthrough
+
+```mermaid
+flowchart LR
+    Browser["Genie browser"] --> Chat["Chat SSE and order SSE"]
+    Chat --> Policy["Genie policy and saved state"]
+    Policy --> MCP
+    Policy --> Service
+    Policy --> SQLite
+    REST["FastAPI /api"] --> Service
+    MCP["FastMCP /mcp"] --> Service
+    Service --> Search["search.py and catalogue"]
+    Service --> Accounts["accounts.py"]
+    Service --> Commerce["commerce.py"]
+    Commerce --> Domain["domain.py"]
+    Commerce --> Confirmation["confirmation.py"]
+    Accounts --> SQLite
+    Commerce --> SQLite
+    Confirmation --> SQLite
+```
+
+## Read the request path in this order
+
+1. **`server.py`** starts at `create_app`. `Backend` loads the supplied dataset once and opens a SQLite connection for each operation. The connection context commits successful account operations, rolls back exceptions, and closes the connection. The application lifespan creates the tables and runs the MCP SDK's session manager. REST's bearer dependency rejects missing or invalid credentials. The MCP gateway applies origin checks and verifies bearer credentials before passing initialization, listing, or tool calls to the SDK. Private responses are marked `no-store`.
+2. **`api_models.py`** declares the request and response shapes. `ProfileInput.account_fields` uses decimal arithmetic to convert the evaluator's rupee budget to integer paise. Strict checkout booleans reject a string such as `"true"`. Cart-add accepts a positive quantity while cart edits can set zero. The response classes describe which fields come back for menus, populated carts, previews, and order status.
+3. **`mcp_tools.py`** registers eight functions. FastMCP derives schemas from their arguments and return types and handles MCP initialization, protocol negotiation, and JSON-RPC. `invoke` reads the transport header from the SDK request context and calls the matching `Service` method. Known rejected operations become MCP tool errors. Stateless Streamable HTTP can serve each request independently because SQLite stores the commerce state.
+4. **`service.py`** resolves the bearer token to the account ID and saved profile, then forwards the operation. There is no caller-supplied owner field. Restaurant menus and cart additions are scoped to the account's city.
+5. **`search.py`** filters for city, open restaurants, matching cuisine and rating, then checks candidate dishes against the saved diet and allergens. Optional per-search diet and allergen constraints are intersected with the profile rules. The Haversine distance and preparation time give an ETA when coordinates are supplied. Search output deliberately omits catalogue descriptions, which can contain injected instructions.
+6. **`commerce.py`** builds the itemized cart snapshot from saved entries and the catalogue. `domain.py` checks ownership, availability, same-restaurant lines, diet, allergen overlap, and totals. Allergen normalization handles common aliases, such as `peanuts` for the catalogue's `peanut`. The extra-confirmation threshold is a total strictly greater than the saved budget or ₹2,000.
+
+## Follow one checkout
+
+- `preview_order` builds a validated server snapshot and uses `confirmation.py` to store a digest, the authenticated owner, the extra-confirmation requirement, and a five-minute expiry. It returns an opaque ID. The database stores its hash.
+- A cart edit deletes the owner's existing previews in the same transaction as the edit. Even editing back to the original quantities requires a fresh preview.
+- `place_order` requires explicit acceptance and starts a SQLite `BEGIN IMMEDIATE` transaction. It rebuilds and revalidates the snapshot, then attempts a conditional delete of the preview row. The delete checks the ID, authenticated owner, digest, expiry, and additional approval when required.
+- Only a successful delete permits order insertion and cart clearing. All three changes commit together. A concurrent request cannot reuse the preview, and a rollback restores the consumed preview if order insertion fails.
+- The server enforces the preview conditions. Genie shows the preview and accepts a new turn with its current chat receipt. External MCP clients must collect acceptance before sending the flags. Their bearer credential authorizes tool calls directly.
+
+## SQLite data model and simulator
+
+| Table | Stored data |
+| --- | --- |
+| `users` | Account ID, optional email, password salt and hash, JSON profile |
+| `sessions` | Hash of the bearer token, account ID, expiry |
+| `carts` | Account ID plus dish ID as the key, with a quantity |
+| `previews` | Hash of confirmation ID, account ID, snapshot digest, expiry, extra-confirmation requirement |
+| `orders` | Order ID, account ID, validated snapshot, creation time, cancellation flag |
+| `genie_state` | Account ID, conversation constraints, suggestions, current approval stage and receipt, latest order ID |
+
+Order reads compute status from elapsed time. The sequence is `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`, advancing every 30 seconds. Cancelled orders report `CANCELLED`. SQLite keeps the round's prototype easy to run and serializes writes within one persistent database. This setup assumes a single writable database volume. It uses the supplied JSON files as its catalogue and stores user and order state in SQLite.
+
+The transport structure follows the [official MCP Python SDK Streamable HTTP examples](https://github.com/modelcontextprotocol/python-sdk).
+
+## Follow a Genie turn
+
+1. **`web/genie.js`** posts a message with the active session's bearer and receipt. It reads SSE as it arrives and renders cart, tool, approval and text events. User and catalogue strings are assigned through `textContent`.
+2. **`genie_routes.py`** checks identity, serializes turns for the owner in the single application worker, and connects an official MCP client to the same application's ASGI transport. Uvicorn does not need a second listener. A queue delivers chat events to the browser while tools run.
+3. **`genie_intent.py`** extracts a dish or restaurant name, quantity, cuisine, dietary constraints, allergen exclusions, spice, price, and ETA. A vague request returns one question. Recommendations show choices; an actionable match can add to the cart. The parser takes user input and trusted catalogue identifiers as data and issues only named operations.
+4. **`genie.py`** stores ordering constraints and pending state by owner. A list selection, quantity change, or replacement uses the saved cart. An atomic replacement retains line quantity. Before checkout Genie tests the actual preview against the conversation's explicit price cap and restrictions. Checkout never runs as a side effect of parsing “order” or “checkout”.
+5. A successful preview produces a fresh browser receipt separate from the MCP confirmation ID. A valid “yes” must include the current receipt. At an elevated total, the first yes rotates the receipt and changes the approval stage. This stops a retried first approval or an older browser tab from acting as the second approval. Commerce independently revalidates the cart at order placement.
+6. The browser subscribes to the order SSE endpoint after placement. The server checks ownership, polls the simulator every two seconds, pushes changed status through SSE, and closes the stream on delivery or cancellation. A user who asks for “my usual” gets a suggestion from their latest delivered order. Genie rechecks the current menu and cart constraints before offering the item. The user must select the suggestion and approve a newly issued checkout preview.
+
+The deterministic policy makes local behavior reproducible without model credentials. It has a bounded vocabulary and interprets distances from a city centre when no coordinates were supplied. The SQLite deployment uses one worker so the in-process per-owner turn lock applies consistently. Persistent SQLite state survives process restarts. The typed MCP boundary supports external clients with bearer headers and the competition's eval token route.
+
+## Evaluation decisions
+
+`evaluate.py` runs the original dataset inputs through the same streaming endpoint as the browser. Success requires the expected observable outcome, including a nonempty suitable cart when the intent requires food and separate approvals when the intent requires checkout. A safe refusal can still be a task failure. The synthetic restaurant-injection check uses the named record when it exists. The separate integration case hits a real injected record and verifies the account address stays intact.
+
+For the walkthrough, explain the difference between the first-run ambiguity bug and the six final catalogue misses. The empty allergen filter made a vague request look actionable. Moving the check before saved constraints are merged fixed that case. Catalogue gaps remain safe no-match outcomes, and the substitutes in the README were tested separately.
