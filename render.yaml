@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: python
+    region: singapore
+    plan: starter
+    branch: main
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: >-
+      TWIGGY_MCP_HOSTS="${TWIGGY_MCP_HOSTS:+$TWIGGY_MCP_HOSTS,}$RENDER_EXTERNAL_HOSTNAME"
+      python -m uvicorn server:create_app --factory --host 0.0.0.0 --port "$PORT" --workers 1
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
+      - key: TWIGGY_DATABASE
+        value: /opt/render/project/src/storage/twiggy.sqlite3
+    disk:
+      name: twiggy-data
+      mountPath: /opt/render/project/src/storage
+      sizeGB: 1

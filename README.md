@@ -63,7 +63,7 @@ The eight exact names are `search_restaurants`, `get_menu`, `add_to_cart`, `view
 4. After a simulated order reaches DELIVERED, send “my usual” to see an eligible item from that order. Say “first one” to add it and get a fresh preview.
 5. In a fresh demo, try “something nice” for a clarifying question, or “show vegetarian dishes under ₹300” followed by “first one” to select a listed option.
 
-Genie uses a deterministic language parser and calls the same MCP endpoint through the official SDK. It supports common ordering, filtering, quantity, swap, and tracking phrases. It can miss paraphrases outside the parser's vocabulary. For ETA, the browser uses a city-centre estimate unless the chat API supplies coordinates. Cart edits use the same commerce service as REST. The trace includes those two edit actions alongside the MCP calls.
+The M4 brief specifies natural-language ordering on the same tools, multi-turn edits, a clarifying question, and approval after a preview. It lists LLM tool calling in the suggested stack. Genie uses a deterministic language parser and calls the same MCP endpoint through the official SDK. It supports common ordering, filtering, quantity, swap, and tracking phrases. It can miss paraphrases outside the parser's vocabulary. For ETA, the browser uses a city-centre estimate unless the chat API supplies coordinates. Cart edits use the same commerce service as REST. The trace includes those two edit actions alongside the MCP calls.
 
 ## Measured evaluation
 
@@ -80,8 +80,8 @@ The runner sends all 40 original prompts verbatim through the HTTP chat API. It 
 | Successful sample intents | 34/40 (85.0%) |
 | Observed constraint violations | 0 |
 | Average tool calls per intent | 2.95 |
-| Mean end-to-end latency | 36.00 ms |
-| p95 end-to-end latency | 64.32 ms |
+| Mean end-to-end latency | 36.08 ms |
+| p95 end-to-end latency | 64.50 ms |
 | Model requests / API cost | 0 / US$0.00 |
 
 [eval-results.json](eval-results.json) contains individual outcomes and failed checks. The initial run scored 33/40. The “something nice” case had produced a cart because an empty allergen filter was added before the ambiguity check. Genie now checks what the user actually specified before merging saved constraints. The six remaining original requests returned no match with an empty cart. The following substitutes were run separately against the live localhost chat endpoint. They produced the totals shown and are excluded from the 34/40 score.
@@ -115,7 +115,13 @@ Genie collects approvals in separate turns. External MCP clients hold the bearer
 
 ## Deploy after approval
 
-The included `Dockerfile` and `compose.yaml` start one Uvicorn worker and mount the SQLite database on the named `twiggy-data` volume. On a Docker host, copy `.env.example` to `.env`, set `TWIGGY_MCP_HOSTS` to the exact public hostname, and run `docker compose up -d --build`. Put port 8000 behind an HTTPS reverse proxy that preserves the public Host header and disables response buffering for chat and order events. Leave the volume mounted across restarts and keep a database backup. The health check at `/healthz` verifies that the app can read the database.
+The prepared Render Blueprint in `render.yaml` uses a single Starter web service in Singapore, one Uvicorn worker, a 1 GB persistent disk mounted at `/opt/render/project/src/storage`, and `/healthz` readiness checks. The start command adds the provider's public hostname to the MCP allowlist. Keep SQLite in the mounted directory across deployments.
+
+1. After approval, create a fresh public GitHub repository named `twiggy-genie` under the approved owner and push local `main`. Leave the remote empty before pushing the existing history. [GitHub import instructions](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
+2. In Render, choose **New → Blueprint**, connect the new repository, and review the service and disk before applying. The estimate is US$7/month for Starter plus US$0.25/month for the 1 GB disk on a Hobby workspace, before taxes and any metered overages. The brief's FAQ points participants to free tiers. Confirm paid hosting is acceptable if that wording is a competition constraint. Free Render compute has ephemeral local storage. [Render pricing](https://render.com/pricing) · [Persistent disk behavior](https://render.com/docs/disks)
+3. Record the allocated HTTPS URL and its `/mcp` endpoint. Run the smoke checks below on the public URL and keep the app running through January 31. Submit the public GitHub repository URL and the app's root URL only after verification and approval.
+
+For a Docker host, the included `Dockerfile` and `compose.yaml` start one Uvicorn worker and mount the SQLite database on the named `twiggy-data` volume. On a Docker host, copy `.env.example` to `.env`, set `TWIGGY_MCP_HOSTS` to the exact public hostname, and run `docker compose up -d --build`. Put port 8000 behind an HTTPS reverse proxy that preserves the public Host header and disables response buffering for chat and order events. Leave the volume mounted across restarts and keep a database backup. The health check at `/healthz` verifies that the app can read the database.
 
 A fresh Chrome context on localhost completed demo sign-in, cart edits, both approvals, placement, and the pushed cancellation update. MCP Inspector discovered every typed tool independently, and a separate restart check verified that the session and cart persisted. Before submitting, repeat the browser and MCP checks on the public URL and verify its mounted storage. A fresh local Git repository is prepared. Public deployment, GitHub publication, and the AccioJob submission are pending approval. Docker is unavailable in the development workspace.
 
