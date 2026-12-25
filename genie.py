@@ -4,7 +4,7 @@ import re
 from secrets import token_urlsafe
 
 from domain import DIET_ALLOWED, normalize_allergen
-from genie_intent import NUMBER, clean, parse, quantity
+from genie_intent import NUMBER, clean, normalize_hinglish, parse, quantity, tokens
 
 
 def init_schema(db):
@@ -224,7 +224,7 @@ class Genie:
         return await self.reply("I couldn't find an eligible dish from your last delivered order. What else would you like?", "no_match")
 
     async def turn(self, message, receipt, coords):
-        text = message.strip().casefold().rstrip(".!")
+        text = normalize_hinglish(" ".join(message.casefold().split()).rstrip(".!"))
         if text in {"yes", "yes please", "confirm"}:
             return await self.confirm(receipt)
         if text in {"no", "no thanks"}:
@@ -299,6 +299,25 @@ class Genie:
         candidates = [(restaurant, dish) for restaurant in found for dish in restaurant["matches"]
                       if request.matches(dish) and (not cart["items"] or restaurant["id"] == cart["items"][0]["restaurant"])]
         if not candidates:
+            if request.dish and not request.restaurant:
+                # Remove only the requested dish name. Keep all dietary, allergen,
+                # price, ETA, spice and restaurant constraints on the alternatives.
+                alternatives = await self.call("search_restaurants", **(filters | {"query": None}), limit=100)
+                requested_terms = tokens(request.dish)
+                request.dish = ""
+                choices = [(shop, dish) for shop in alternatives for dish in shop["matches"]
+                           if request.matches(dish) and (not cart["items"] or shop["id"] == cart["items"][0]["restaurant"])]
+                choices.sort(key=lambda pair: (-len(tokens(pair[1]["name"]) & requested_terms),
+                                               pair[1]["price_paise"], -pair[1]["rating"], pair[1]["id"]))
+                if choices:
+                    self.state["choices"] = [{"item": dish, "count": request.count} for _, dish in choices[:3]]
+                    self.save()
+                    options = "; ".join(f"{number}. {dish['name']} at {shop['name']} ({money(dish['price_paise'] * request.count)})"
+                                        for number, (shop, dish) in enumerate(choices[:3], 1))
+                    return await self.reply(
+                        f"I couldn't find the requested dish with your constraints. Eligible alternatives: {options}. "
+                        "Say “first one” to choose, or tell me what else you'd like.", "no_match",
+                    )
             return await self.reply("I couldn't find a match for those constraints. What other dish or restaurant would you like to try?", "no_match")
         # For explicit dish requests, use the cheapest matching menu option.
         candidates.sort(key=lambda pair: (pair[1]["price_paise"], -pair[1]["rating"], pair[1]["id"]))

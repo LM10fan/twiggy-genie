@@ -108,6 +108,32 @@ function renderParty(draft, refreshFields = false) {
     const title = el("strong", `${person.name} · ${cash(person.total_paise)}`);
     const limit = el("small", `${cash(person.budget_paise - person.total_paise)} left · ${person.effective_diet}`);
     panel.append(title, limit);
+    if (index > 0 && draft.revision) {
+      const actions = el("div", undefined, "quantity-actions share-actions");
+      const share = el("button", "Share link");
+      share.type = "button";
+      share.setAttribute("aria-label", `Share link for ${person.name}`);
+      share.addEventListener("click", () => void partyAction(async () => {
+        if (partyDirty) return error("Save preferences before sharing.");
+        const route = partyPath(`/participants/${index}/invite`);
+        const invite = await (await request(route, {method:"POST"})).json();
+        $("guest-link").value = new URL(invite.path, location.origin).href;
+        $("guest-link-status").textContent = "Expires in one hour. Creating a new link replaces this one.";
+        $("share-panel").hidden = false;
+        $("guest-link").select();
+      }));
+      const revoke = el("button", "Revoke");
+      revoke.type = "button";
+      revoke.setAttribute("aria-label", `Revoke link for ${person.name}`);
+      revoke.addEventListener("click", () => void partyAction(async () => {
+        await request(partyPath(`/participants/${index}/invite`), {method:"DELETE"});
+        $("share-panel").hidden = false;
+        $("guest-link").value = "";
+        $("guest-link-status").textContent = "The guest link was revoked.";
+      }));
+      actions.append(share, revoke);
+      panel.append(actions);
+    }
     if (!person.items.length) panel.append(el("p", "No dishes yet.", "muted"));
     for (const item of person.items) {
       const line = el("div", undefined, "cart-line");
@@ -153,6 +179,8 @@ async function switchOrderMode(mode) {
   $("party-workspace").hidden = mode === "solo";
   clearPartyApproval();
   $("party-order").textContent = "";
+  $("share-panel").hidden = true;
+  $("guest-link").value = "";
   if (mode === "solo") return;
   $("party-title").textContent = mode === "duo" ? "A meal for two" : "Bring everyone to the table";
   $("add-person").hidden = mode !== "group";
@@ -188,6 +216,8 @@ $("party-config").addEventListener("submit", event => {
     });
     const response = await request(partyPath("/participants"), {method:"PUT", body:JSON.stringify({participants})});
     clearPartyApproval();
+    $("share-panel").hidden = true;
+    $("guest-link").value = "";
     renderParty(await response.json(), true);
     $("recommend-note").textContent = "Preferences saved.";
   });
@@ -229,6 +259,20 @@ $("party-preview").addEventListener("click", () => {
   if (partyDirty) return error("Save preferences before reviewing the order.");
   void partyAction(async () => showPartyApproval(await (await request(partyPath("/preview"), {method:"POST"})).json()));
 });
+$("refresh-party").addEventListener("click", () => void partyAction(async () => {
+  clearPartyApproval();
+  renderParty(await (await request(partyPath())).json());
+}));
+$("copy-guest-link").addEventListener("click", async () => {
+  if (!$("guest-link").value) return;
+  try {
+    await navigator.clipboard.writeText($("guest-link").value);
+    $("guest-link-status").textContent = "Link copied.";
+  } catch {
+    $("guest-link").select();
+    $("guest-link-status").textContent = "Copy the selected link.";
+  }
+});
 $("party-no").addEventListener("click", clearPartyApproval);
 $("party-yes").addEventListener("click", () => {
   if (!partyReceipt || partyDirty) return;
@@ -238,6 +282,8 @@ $("party-yes").addEventListener("click", () => {
     })).json();
     if (result.receipt) return showPartyApproval(result);
     clearPartyApproval();
+    $("share-panel").hidden = true;
+    $("guest-link").value = "";
     $("party-order").textContent = `Simulated order placed · ${result.order_id}`;
     renderParty(await (await request(partyPath())).json());
     void track(result.order_id);

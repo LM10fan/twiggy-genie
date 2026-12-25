@@ -18,6 +18,26 @@ WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "ten": 
 NUMBER = r"\d{1,4}|" + "|".join(WORDS)
 
 
+def normalize_hinglish(text):
+    exact = {"haan": "yes", "han": "yes", "nahi": "no", "nahin": "no",
+             "do kar do": "make it two", "pehla wala": "first one"}
+    if text in exact:
+        return exact[text]
+    phrases = {
+        r"\b(\d[\d,.]*)\s*(?:rupees?|rupaye)?\s+ke andar\b": r"under \1",
+        r"\bkam teekha\b": "mild",
+        r"\bteekha\b": "spicy",
+        r"\bbina\b": "without",
+        r"\b(?:moongfali|mungfali)\b": "peanuts",
+        r"\bdikhao\b": "show",
+    }
+    for phrase, english in phrases.items():
+        text = re.sub(phrase, english, text)
+    if text.endswith(" show"):
+        text = "show " + text.removesuffix(" show")
+    return text
+
+
 def clean(text):
     return " ".join(re.findall(r"[\w]+", text.casefold()))
 

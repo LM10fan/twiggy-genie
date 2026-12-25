@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Guest cart · Twiggy Genie</title>
+  <link rel="stylesheet" href="/genie.css">
+  <script src="/join.js" defer></script>
+</head>
+<body>
+  <header><div class="mark"><span class="brand-icon" aria-hidden="true">T</span><span class="brand">Twiggy Genie</span><span class="simulation">Simulator</span></div></header>
+  <main>
+    <div class="hero">
+      <h1 id="guest-heading">Your assigned cart</h1>
+      <p>Choose your dishes here. The host handles checkout.</p>
+    </div>
+    <p id="guest-error" role="alert"></p>
+    <section id="guest-workspace" hidden>
+      <aside>
+        <h2>Your dishes</h2>
+        <p id="guest-rules"></p>
+        <div id="guest-items" aria-live="polite"></div>
+        <strong id="guest-total"></strong>
+      </aside>
+      <section class="recommendation-panel">
+        <h2>Recommendations</h2>
+        <label>Prioritize
+          <select id="guest-preference">
+            <option value="value">Best value</option><option value="fast">Fast delivery</option>
+            <option value="mild">Mild dishes</option><option value="rating">Highest rated</option>
+            <option value="meal">Meal of the day</option>
+          </select>
+        </label>
+        <p id="recommend-note" aria-live="polite"></p>
+        <div id="recommendations"></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

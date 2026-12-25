@@ -2,15 +2,16 @@
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import Depends
+from fastapi import Depends, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import Field, StrictBool, StrictStr
 
 from api_models import Diet, EditedQuantity, Identifier, Input
 from party import Party, clean_person
+from commerce import atomic
 
 Mode = Literal["duo", "group"]
-Preference = Literal["value", "fast", "mild", "rating"]
+Preference = Literal["value", "fast", "mild", "rating", "meal"]
 
 
 class Participant(Input):
@@ -39,6 +40,52 @@ def attach_party(app, backend, authenticate, assets):
     @app.get("/party.js", include_in_schema=False)
     def javascript():
         return FileResponse(assets / "party.js", media_type="text/javascript")
+
+    @app.get("/join", include_in_schema=False)
+    def join_page():
+        return FileResponse(assets / "join.html", headers={
+            "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+        })
+
+    @app.get("/join.js", include_in_schema=False)
+    def join_javascript():
+        return FileResponse(assets / "join.js", media_type="text/javascript")
+
+    def guest(service, invite):
+        try:
+            return Party.from_invite(service, invite)
+        except PermissionError as error:
+            raise HTTPException(401, "Invite expired or revoked. Ask the host for a new link.") from error
+
+    @app.get("/api/party-guest")
+    def guest_cart(invite: Annotated[str, Header(alias="X-Twiggy-Invite")] = ""):
+        with backend.session() as service, atomic(service.db):
+            party, index = guest(service, invite)
+            return party.assigned_cart(party.snapshot(party.load()), index)
+
+    @app.get("/api/party-guest/recommendations")
+    def guest_options(preference: Preference = "value", invite: Annotated[str, Header(alias="X-Twiggy-Invite")] = ""):
+        with backend.session() as service, atomic(service.db):
+            party, index = guest(service, invite)
+            return party.recommendations(index, preference)
+
+    @app.put("/api/party-guest/items/{dish_id}")
+    def guest_item(dish_id: str, data: Line, invite: Annotated[str, Header(alias="X-Twiggy-Invite")] = ""):
+        with backend.session() as service, atomic(service.db):
+            party, index = guest(service, invite)
+            return party.assigned_cart(party.write_line(index, dish_id, data.quantity), index)
+
+    @app.post("/api/party/{mode}/participants/{index}/invite")
+    def invite_guest(mode: Mode, index: int, token: Auth):
+        with backend.session() as service:
+            return Party(service, token, mode).issue_invite(index)
+
+    @app.delete("/api/party/{mode}/participants/{index}/invite")
+    def revoke_guest(mode: Mode, index: int, token: Auth):
+        with backend.session() as service:
+            Party(service, token, mode).revoke_invites(index)
+        return {"revoked": True}
 
     @app.get("/api/party/{mode}")
     def view(mode: Mode, token: Auth):

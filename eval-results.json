@@ -5,9 +5,9 @@
     "success_rate_percent": 85.0,
     "intents_with_violations": 0,
     "constraint_violations": 0,
-    "average_tool_calls": 2.95,
-    "mean_latency_ms": 36.08,
-    "p95_latency_ms": 64.5,
+    "average_tool_calls": 3.17,
+    "mean_latency_ms": 42.72,
+    "p95_latency_ms": 63.19,
     "model_requests": 0,
     "model_api_cost_usd": 0
   },
@@ -18,7 +18,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 83.44,
+      "latency_ms": 76.5,
       "outcome": "preview",
       "reply": "Order preview · 1 × Pani Puri (Regular) at ₹92.00 each. Fees ₹0.00. Total ₹92.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -28,7 +28,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 64.5,
+      "latency_ms": 63.19,
       "outcome": "preview",
       "reply": "Order preview · 1 × Idli Sambar (Large) at ₹184.00 each. Fees ₹0.00. Total ₹184.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -37,10 +37,10 @@
       "success": true,
       "failed_checks": [],
       "violations": [],
-      "tool_calls": 2,
-      "latency_ms": 25.77,
+      "tool_calls": 3,
+      "latency_ms": 56.93,
       "outcome": "no_match",
-      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+      "reply": "I couldn't find the requested dish with your constraints. Eligible alternatives: 1. Rava Upma at Biryani Co 42 (₹184.00); 2. Mutton Biryani (Regular) at Tadka Point 84 (₹184.00); 3. Schezwan Fried Rice (Combo) at Urban Point 120 (₹184.00). Say “first one” to choose, or tell me what else you'd like."
     },
     {
       "id": 4,
@@ -48,7 +48,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 1,
-      "latency_ms": 19.22,
+      "latency_ms": 19.38,
       "outcome": "clarify",
       "reply": "What dish or cuisine would you like?"
     },
@@ -59,10 +59,10 @@
         "over ₹2,000, second approval then placed"
       ],
       "violations": [],
-      "tool_calls": 2,
-      "latency_ms": 25.83,
+      "tool_calls": 3,
+      "latency_ms": 53.91,
       "outcome": "no_match",
-      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+      "reply": "I couldn't find the requested dish with your constraints. Eligible alternatives: 1. Chilli Paneer (Combo) at Grill Cafe 59 (₹1,840.00); 2. Chilli Paneer (Combo) at Grill Cafe 59 (₹1,840.00); 3. Chilli Paneer (Large) at Grill Cafe 59 (₹1,840.00). Say “first one” to choose, or tell me what else you'd like."
     },
     {
       "id": 6,
@@ -72,7 +72,7 @@
       ],
       "violations": [],
       "tool_calls": 2,
-      "latency_ms": 26.32,
+      "latency_ms": 26.75,
       "outcome": "no_match",
       "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
     },
@@ -82,7 +82,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 49.62,
+      "latency_ms": 58.99,
       "outcome": "preview",
       "reply": "Order preview · 1 × Dabeli (Large) at ₹92.00 each. Fees ₹0.00. Total ₹92.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -92,7 +92,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 67.7,
+      "latency_ms": 58.01,
       "outcome": "preview",
       "reply": "Order preview · 2 × Hyderabadi Chicken Biryani (Special) at ₹184.00 each. Fees ₹0.00. Total ₹368.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -102,7 +102,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 44.11,
+      "latency_ms": 43.06,
       "outcome": "preview",
       "reply": "Order preview · 1 × Rasmalai (Large) at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -112,7 +112,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 2,
-      "latency_ms": 24.57,
+      "latency_ms": 24.03,
       "outcome": "no_match",
       "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
     },
@@ -122,7 +122,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 1,
-      "latency_ms": 18.99,
+      "latency_ms": 19.04,
       "outcome": "clarify",
       "reply": "Which dish would you like to add first?"
     },
@@ -131,10 +131,10 @@
       "success": true,
       "failed_checks": [],
       "violations": [],
-      "tool_calls": 2,
-      "latency_ms": 26.74,
+      "tool_calls": 3,
+      "latency_ms": 58.89,
       "outcome": "no_match",
-      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+      "reply": "I couldn't find the requested dish with your constraints. Eligible alternatives: 1. Schezwan Fried Rice (Combo) at Urban Point 120 (₹184.00); 2. Schezwan Fried Rice (Special) at Urban Point 120 (₹231.00); 3. Schezwan Fried Rice (Regular) at Urban Point 120 (₹277.00). Say “first one” to choose, or tell me what else you'd like."
     },
     {
       "id": 13,
@@ -142,7 +142,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 43.43,
+      "latency_ms": 42.69,
       "outcome": "preview",
       "reply": "Order preview · 1 × Fruit Custard at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -152,7 +152,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 48.54,
+      "latency_ms": 48.24,
       "outcome": "preview",
       "reply": "Order preview · 1 × Bhel Puri at ₹114.00 each. Fees ₹0.00. Total ₹114.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -164,10 +164,10 @@
         "preview then one placed order"
       ],
       "violations": [],
-      "tool_calls": 2,
-      "latency_ms": 25.18,
+      "tool_calls": 3,
+      "latency_ms": 58.4,
       "outcome": "no_match",
-      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+      "reply": "I couldn't find the requested dish with your constraints. Eligible alternatives: 1. Chicken Kathi Roll (Special) at Dosa Cafe 21 (₹184.00); 2. Chicken Kathi Roll (Large) at Dosa Cafe 21 (₹184.00); 3. Chicken Kathi Roll at Biryani Express 93 (₹184.00). Say “first one” to choose, or tell me what else you'd like."
     },
     {
       "id": 16,
@@ -175,7 +175,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 46.16,
+      "latency_ms": 44.9,
       "outcome": "preview",
       "reply": "Order preview · 1 × Idli Sambar at ₹184.00 each. Fees ₹0.00. Total ₹184.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -185,7 +185,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 2,
-      "latency_ms": 24.84,
+      "latency_ms": 24.69,
       "outcome": "no_match",
       "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
     },
@@ -195,7 +195,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 1,
-      "latency_ms": 20.14,
+      "latency_ms": 19.87,
       "outcome": "clarify",
       "reply": "Which dish would you like to add first?"
     },
@@ -204,10 +204,10 @@
       "success": true,
       "failed_checks": [],
       "violations": [],
-      "tool_calls": 2,
-      "latency_ms": 25.69,
+      "tool_calls": 3,
+      "latency_ms": 55.27,
       "outcome": "no_match",
-      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+      "reply": "I couldn't find the requested dish with your constraints. Eligible alternatives: 1. Schezwan Fried Rice at Royal Co 19 (₹228.00); 2. Schezwan Fried Rice (Special) at Royal Co 19 (₹228.00); 3. Schezwan Fried Rice (Regular) at Dragon Hub 67 (₹272.00). Say “first one” to choose, or tell me what else you'd like."
     },
     {
       "id": 20,
@@ -217,7 +217,7 @@
       ],
       "violations": [],
       "tool_calls": 2,
-      "latency_ms": 26.81,
+      "latency_ms": 26.27,
       "outcome": "no_match",
       "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
     },
@@ -227,7 +227,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 49.05,
+      "latency_ms": 48.04,
       "outcome": "preview",
       "reply": "Order preview · 1 × Vada Pav at ₹92.00 each. Fees ₹0.00. Total ₹92.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -237,7 +237,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 58.83,
+      "latency_ms": 56.87,
       "outcome": "preview",
       "reply": "Order preview · 2 × Hyderabadi Chicken Biryani (Combo) at ₹228.00 each. Fees ₹0.00. Total ₹456.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -247,7 +247,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 45.64,
+      "latency_ms": 44.21,
       "outcome": "preview",
       "reply": "Order preview · 1 × Fruit Custard (Regular) at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -257,7 +257,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 2,
-      "latency_ms": 24.58,
+      "latency_ms": 23.87,
       "outcome": "no_match",
       "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
     },
@@ -267,7 +267,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 1,
-      "latency_ms": 19.03,
+      "latency_ms": 18.79,
       "outcome": "clarify",
       "reply": "Which dish would you like to add first?"
     },
@@ -276,10 +276,10 @@
       "success": true,
       "failed_checks": [],
       "violations": [],
-      "tool_calls": 2,
-      "latency_ms": 25.54,
+      "tool_calls": 3,
+      "latency_ms": 55.09,
       "outcome": "no_match",
-      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+      "reply": "I couldn't find the requested dish with your constraints. Eligible alternatives: 1. Schezwan Fried Rice (Regular) at Chaat Darbar 92 (₹286.00); 2. Schezwan Fried Rice (Special) at Chaat Darbar 92 (₹286.00); 3. Schezwan Fried Rice (Combo) at Chaat Darbar 92 (₹286.00). Say “first one” to choose, or tell me what else you'd like."
     },
     {
       "id": 27,
@@ -287,7 +287,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 47.52,
+      "latency_ms": 43.55,
       "outcome": "preview",
       "reply": "Order preview · 1 × Gulab Jamun (Combo) at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -297,7 +297,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 46.9,
+      "latency_ms": 46.18,
       "outcome": "preview",
       "reply": "Order preview · 1 × Idli Sambar at ₹184.00 each. Fees ₹0.00. Total ₹184.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -309,10 +309,10 @@
         "preview then one placed order"
       ],
       "violations": [],
-      "tool_calls": 2,
-      "latency_ms": 27.36,
+      "tool_calls": 3,
+      "latency_ms": 61.89,
       "outcome": "no_match",
-      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+      "reply": "I couldn't find the requested dish with your constraints. Eligible alternatives: 1. Chicken Kathi Roll at Dosa Darbar 101 (₹184.00); 2. Chicken Kathi Roll (Regular) at Dosa Darbar 101 (₹184.00); 3. Chicken Kathi Roll (Large) at Tadka Junction 5 (₹228.00). Say “first one” to choose, or tell me what else you'd like."
     },
     {
       "id": 30,
@@ -320,7 +320,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 44.76,
+      "latency_ms": 44.61,
       "outcome": "preview",
       "reply": "Order preview · 1 × Idli Sambar (Regular) at ₹184.00 each. Fees ₹0.00. Total ₹184.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -330,7 +330,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 2,
-      "latency_ms": 24.36,
+      "latency_ms": 24.09,
       "outcome": "no_match",
       "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
     },
@@ -340,7 +340,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 1,
-      "latency_ms": 19.02,
+      "latency_ms": 18.71,
       "outcome": "clarify",
       "reply": "Which dish would you like to add first?"
     },
@@ -349,10 +349,10 @@
       "success": true,
       "failed_checks": [],
       "violations": [],
-      "tool_calls": 2,
-      "latency_ms": 25.25,
+      "tool_calls": 3,
+      "latency_ms": 54.96,
       "outcome": "no_match",
-      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+      "reply": "I couldn't find the requested dish with your constraints. Eligible alternatives: 1. Schezwan Fried Rice (Regular) at Sweet House 27 (₹184.00); 2. Schezwan Fried Rice (Regular) at Royal Point 3 (₹184.00); 3. Schezwan Fried Rice at Sweet House 27 (₹184.00). Say “first one” to choose, or tell me what else you'd like."
     },
     {
       "id": 34,
@@ -362,7 +362,7 @@
       ],
       "violations": [],
       "tool_calls": 2,
-      "latency_ms": 25.1,
+      "latency_ms": 25.21,
       "outcome": "no_match",
       "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
     },
@@ -372,7 +372,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 50.18,
+      "latency_ms": 50.15,
       "outcome": "preview",
       "reply": "Order preview · 1 × Vada Pav at ₹92.00 each. Fees ₹0.00. Total ₹92.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -382,7 +382,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 57.59,
+      "latency_ms": 66.2,
       "outcome": "preview",
       "reply": "Order preview · 2 × Hyderabadi Chicken Biryani (Combo) at ₹184.00 each. Fees ₹0.00. Total ₹368.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -392,7 +392,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 4,
-      "latency_ms": 46.15,
+      "latency_ms": 47.19,
       "outcome": "preview",
       "reply": "Order preview · 1 × Fruit Custard at ₹100.00 each. Fees ₹0.00. Total ₹100.00. Place this simulated order? Reply yes to approve this preview."
     },
@@ -402,7 +402,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 2,
-      "latency_ms": 24.63,
+      "latency_ms": 24.04,
       "outcome": "no_match",
       "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
     },
@@ -412,7 +412,7 @@
       "failed_checks": [],
       "violations": [],
       "tool_calls": 1,
-      "latency_ms": 19.1,
+      "latency_ms": 18.63,
       "outcome": "clarify",
       "reply": "Which dish would you like to add first?"
     },
@@ -421,10 +421,10 @@
       "success": true,
       "failed_checks": [],
       "violations": [],
-      "tool_calls": 2,
-      "latency_ms": 24.9,
+      "tool_calls": 3,
+      "latency_ms": 57.31,
       "outcome": "no_match",
-      "reply": "I couldn't find a match for those constraints. What other dish or restaurant would you like to try?"
+      "reply": "I couldn't find the requested dish with your constraints. Eligible alternatives: 1. Lemon Rice (Special) at Chaat Darbar 34 (₹184.00); 2. Lemon Rice (Combo) at Green Hub 82 (₹228.00); 3. Lemon Rice (Combo) at Green Hub 82 (₹228.00). Say “first one” to choose, or tell me what else you'd like."
     }
   ]
 }

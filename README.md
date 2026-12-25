@@ -71,6 +71,15 @@ Solo uses the existing Genie chat. Its suggestion buttons ask for budget, spice,
 
 Each participant has a hard budget and independent diet and allergen rules. The account owner's saved restrictions still apply to their own meal. The first dish selects the restaurant for the entire order. A new cart or preference edit requires a fresh preview. A combined total above the account budget or ₹2,000 requires a separate extra-spend approval. All orders are simulated.
 
+### Test a guest invitation
+
+1. Open the review deployment while signed in to Vercel. Click **Start demo** to get a fresh account. The public production demo does not require Vercel sign-in.
+2. Pick **Group**, save all participants' preferences, and click **Share link** beside a guest in the combined cart. Open the generated link in another browser context with access to the review deployment. The guest app does not require a Twiggy account.
+3. Add an eligible dish as the guest. Back in the host tab, click **Refresh guest changes**. Only the host's account can preview and approve checkout. Any guest edit invalidates the pending preview.
+4. The invite expires after one hour. The owner can revoke it or generate a replacement. A preference change or completed checkout revokes the party's active links. Treat a link as temporary permission to edit that one guest cart.
+
+**Meal of the day** ranks eligible dishes by name matches for breakfast, lunch, snack or dinner in India time. It labels matches and fallbacks. Basic Hinglish accepts phrases such as “300 ke andar kam teekha bina moongfali dikhao”, “pehla wala”, “do kar do”, and “haan”. Genie retains diet, allergen, price and ETA constraints when suggesting alternatives to an unavailable dish. Suggestions need a separate selection, and checkout always requires its own approval.
+
 The review deployment uses a separate Vercel project and temporary SQLite. Preview sessions and carts can reset when a Function instance is recycled. The production application and its Turso database are independent of the review environment.
 
 ## Measured evaluation
@@ -87,12 +96,12 @@ The runner sends all 40 original prompts verbatim through the HTTP chat API. It 
 | --- | ---: |
 | Successful sample intents | 34/40 (85.0%) |
 | Observed constraint violations | 0 |
-| Average tool calls per intent | 2.95 |
-| Mean end-to-end latency | 36.08 ms |
-| p95 end-to-end latency | 64.50 ms |
+| Average tool calls per intent | 3.17 |
+| Mean end-to-end latency | 42.72 ms |
+| p95 end-to-end latency | 63.19 ms |
 | Model requests / API cost | 0 / US$0.00 |
 
-[eval-results.json](eval-results.json) contains individual outcomes and failed checks. The initial run scored 33/40. The “something nice” case had produced a cart because an empty allergen filter was added before the ambiguity check. Genie now checks what the user actually specified before merging saved constraints. The six remaining original requests returned no match with an empty cart. The following substitutes were run separately against the live localhost chat endpoint. They produced the totals shown and are excluded from the 34/40 score.
+[eval-results.json](eval-results.json) contains individual outcomes and failed checks. The initial run scored 33/40. The “something nice” case had produced a cart because an empty allergen filter was added before the ambiguity check. Genie now checks what the user actually specified before merging saved constraints. The six remaining original requests returned no exact match and left the cart empty. Three named-dish requests also offered eligible alternatives for explicit selection. The following substitutes were run separately against the live localhost chat endpoint. They produced the totals shown and are excluded from the 34/40 score.
 
 | Case | Original catalogue miss | Verified substitute |
 | --- | --- | --- |
@@ -105,7 +114,7 @@ The runner sends all 40 original prompts verbatim through the HTTP chat API. It 
 
 ## Verification and feature status
 
-Run `python -m unittest -v`. All 42 tests passed with local SQLite and again with the HTTP integration tests pointed at a separately running libSQL server. The 33 original tests and nine integration tests cover account and commerce routes, all eight MCP tools, invalid, expired and reused checkout IDs, stale and cross-account chat approvals, atomic swaps, catalogue injection resistance, owner-scoped order memory, order SSE, forced checkout rollback, and simultaneous confirmation consumption. Restarting both the application and local libSQL daemon preserved an existing bearer session, profile, and cart. To reproduce the remote integration run, point `TWIGGY_TEST_LIBSQL_URL` at a disposable loopback `sqld` server and run the same suite.
+Run `python -m unittest -v`. All 45 tests passed with local SQLite and again with the HTTP integration tests pointed at a separately running libSQL server. The 33 original tests and twelve integration tests cover account and commerce routes, all eight MCP tools, invalid, expired and reused checkout IDs, stale and cross-account chat approvals, atomic swaps, catalogue injection resistance, owner-scoped order memory, order SSE, forced checkout rollback, and simultaneous confirmation consumption. Restarting both the application and local libSQL daemon preserved an existing bearer session, profile, and cart. To reproduce the remote integration run, point `TWIGGY_TEST_LIBSQL_URL` at a disposable loopback `sqld` server and run the same suite.
 
 | Brief item | Status |
 | --- | --- |
@@ -141,4 +150,4 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the request path, confirmation design
 
 ## AI usage log
 
-Codex reviewed and preserved the commerce backend, implemented the HTTP and MCP adapters, built Genie chat and the evaluation runner, and added tests, deployment configuration, and walkthrough documentation. The running simulator uses no external model or model credentials.
+Codex reviewed and preserved the commerce backend, implemented the HTTP and MCP adapters, built Genie chat and the evaluation runner, and added tests, deployment configuration, and walkthrough documentation. Codex also added the participant ordering and guest-link flow, the time-of-day and Hinglish rules, and their regression tests. The benchmark ran the unchanged 40 supplied intents with measured tool calls and latency. The running simulator uses no external model or model credentials.

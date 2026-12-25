@@ -92,7 +92,7 @@
             <label>Prioritize
               <select id="preference">
                 <option value="value">Best value</option><option value="fast">Fast delivery</option>
-                <option value="mild">Mild dishes</option><option value="rating">Highest rated</option>
+                <option value="mild">Mild dishes</option><option value="rating">Highest rated</option><option value="meal">Meal of the day</option>
               </select>
             </label>
             <button class="primary">Get recommendations</button>
@@ -103,6 +103,7 @@
       </div>
       <aside aria-label="Combined cart">
         <h2>Combined cart</h2>
+        <button type="button" id="refresh-party">Refresh guest changes</button>
         <div id="party-cart" aria-live="polite"></div>
         <strong id="party-total"></strong>
         <button class="primary checkout" type="button" id="party-preview">Review simulated order</button>
@@ -113,6 +114,13 @@
           <button type="button" id="party-no">Keep editing</button>
         </section>
         <p id="party-order" aria-live="polite"></p>
+        <section id="share-panel" hidden>
+          <h3>Share a participant cart</h3>
+          <p class="muted">The link lets one guest edit only their assigned cart for one hour.</p>
+          <label>Guest link <input id="guest-link" type="url" readonly autocomplete="off"></label>
+          <button id="copy-guest-link" type="button">Copy link</button>
+          <output id="guest-link-status" aria-live="polite"></output>
+        </section>
       </aside>
     </section>
     <p id="error" role="alert" hidden></p>

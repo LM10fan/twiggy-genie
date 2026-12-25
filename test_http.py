@@ -282,7 +282,7 @@ class HTTPIntegration(unittest.TestCase):
                 service.db.execute("DROP TRIGGER reject_test_order")
 
         def place():
-            with httpx.Client(base_url=self.url, headers={"Authorization": f"Bearer {token}"}) as client:
+            with httpx.Client(base_url=self.url, timeout=20, headers={"Authorization": f"Bearer {token}"}) as client:
                 return client.post("/api/orders", json={"confirmation_id": preview, "confirmed": True}).status_code
 
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -376,7 +376,7 @@ class HTTPIntegration(unittest.TestCase):
         self.assertEqual(confirm(current).status_code, 400)
 
         def place(_):
-            with httpx.Client(base_url=self.url, headers={"Authorization": f"Bearer {token}"}) as client:
+            with httpx.Client(base_url=self.url, timeout=20, headers={"Authorization": f"Bearer {token}"}) as client:
                 return client.post("/api/party/duo/confirm", json={"receipt": extra["receipt"], "confirmed": True})
 
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -387,6 +387,93 @@ class HTTPIntegration(unittest.TestCase):
         self.assertEqual(self.client.get("/api/party/duo").json()["items"], [])
         self.use(stranger)
         self.assertEqual(self.client.get(f"/api/orders/{order_id}").status_code, 400)
+
+    def test_shared_link_scope_constraints_and_checkout(self):
+        owner = self.token(budget=10000, address="Owner private address")
+        self.use(owner)
+        veg, meat, peanut, jain, egg = self.party_dishes()
+        self.party_config(mode="group", budgets=(10000, meat.price_paise / 100)).raise_for_status()
+        self.party_item("group", 0, veg).raise_for_status()
+        self.party_item("group", 2, jain).raise_for_status()
+        invite_path = "/api/party/group/participants/1/invite"
+        self.assertEqual(self.client.post("/api/party/group/participants/0/invite").status_code, 400)
+        invite = self.client.post(invite_path).raise_for_status().json()["path"]
+        secret = invite.split("#")[1]
+        self.assertNotIn(owner, invite)
+        with self.backend.session() as service:
+            stored = service.db.execute("SELECT digest FROM party_invites WHERE owner = ?", (service.identity(owner)[0],)).fetchone()[0]
+            self.assertNotEqual(secret, stored)
+        with httpx.Client(base_url=self.url, headers={"X-Twiggy-Invite": secret}) as guest:
+            self.assertEqual(guest.get("/join").status_code, 200)
+            assigned = guest.get("/api/party-guest").raise_for_status().json()
+            self.assertEqual(set(assigned), {"name","diet","allergens","budget_paise","items","total_paise"})
+            self.assertEqual(assigned["name"], "Guest")
+            self.assertEqual(assigned["items"], [])
+            self.assertEqual(guest.get("/api/profile").status_code, 401)
+            self.assertEqual(guest.get("/api/party/group").status_code, 401)
+            self.assertEqual(guest.put(f"/api/party/group/participants/0/items/{veg.dish_id}",
+                                       json={"quantity":2}).status_code, 401)
+            self.assertEqual(guest.post("/api/party/group/confirm",
+                                       json={"receipt":"fake","confirmed":True}).status_code, 401)
+            def set_guest(dish, count):
+                return guest.put(f"/api/party-guest/items/{dish.dish_id}", json={"quantity":count})
+            self.assertEqual(set_guest(egg, 1).status_code, 400)
+            self.assertEqual(set_guest(meat, 2).status_code, 400)
+            self.assertEqual(set_guest(meat, 1).raise_for_status().json()["total_paise"], meat.price_paise)
+            snapshot = self.client.get("/api/party/group").raise_for_status().json()
+            self.assertEqual(snapshot["participants"][0]["items"][0]["quantity"], 1)
+            self.assertEqual(snapshot["participants"][1]["items"][0]["id"], meat.dish_id)
+            stale = self.client.post("/api/party/group/preview").raise_for_status().json()["receipt"]
+            set_guest(meat, 0).raise_for_status()
+            set_guest(meat, 1).raise_for_status()
+            self.assertEqual(self.client.post("/api/party/group/confirm",
+                                             json={"receipt":stale,"confirmed":True}).status_code, 400)
+            preview = self.client.post("/api/party/group/preview").raise_for_status().json()
+            self.client.post("/api/party/group/confirm",
+                             json={"receipt": preview["receipt"],"confirmed":True}).raise_for_status()
+            self.assertEqual(guest.get("/api/party-guest").status_code, 401)
+
+    def test_shared_link_expiry_rotation_and_preference_changes(self):
+        self.use(self.token())
+        self.party_config(mode="group").raise_for_status()
+        path = "/api/party/group/participants/1/invite"
+        def issue():
+            return self.client.post(path).raise_for_status().json()["path"].split("#")[1]
+        def status(secret):
+            with httpx.Client(base_url=self.url, headers={"X-Twiggy-Invite":secret}) as guest:
+                return guest.get("/api/party-guest").status_code
+        old = issue()
+        limited = issue()
+        self.assertEqual(status(old), 401)
+        self.assertEqual(status(limited), 200)
+        with self.backend.session() as service:
+            service.db.execute("UPDATE party_invites SET expires = 0")
+        self.assertEqual(status(limited), 401)
+        revoked = issue()
+        self.client.delete(path).raise_for_status()
+        self.assertEqual(status(revoked), 401)
+        changed = issue()
+        self.party_config(budgets=(9000,9000),mode="group").raise_for_status()
+        self.assertEqual(status(changed), 401)
+
+    def test_hinglish_and_safe_alternatives(self):
+        self.use(self.token(city="Chennai", diet="nonveg", allergens=["shellfish"]))
+        unavailable = self.chat("I want prawn curry under 300")
+        self.assertIn(("outcome", {"kind": "no_match"}), unavailable)
+        self.assertIn("Eligible alternatives", json.dumps(unavailable))
+        self.assertEqual(self.client.get("/api/cart").json()["items"], [])
+        self.assertIn(("outcome", {"kind": "preview"}), self.chat("pehla wala"))
+        cart = self.client.get("/api/cart").raise_for_status().json()
+        self.assertLess(cart["total_paise"], 30000)
+        self.assertTrue(all("shellfish" not in item["allergens"] for item in cart["items"]))
+        self.use(self.token())
+        mild = self.chat("300 ke andar kam teekha bina moongfali dikhao")
+        self.assertIn(("outcome", {"kind":"suggestions"}), mild)
+        self.assertIn("spice level of 2 or less", json.dumps(mild))
+        self.party_config(mode="duo").raise_for_status()
+        menu = self.client.get("/api/party/duo/participants/1/recommendations?preference=meal").raise_for_status().json()
+        self.assertTrue(menu)
+        self.assertTrue(all("egg" not in dish["allergens"] and dish["reason"] for dish in menu))
 
     def test_streamable_http_tools(self):
         self.assertEqual(self.client.post("/mcp").status_code, 401)

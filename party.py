@@ -1,7 +1,10 @@
 """Owner-scoped participant carts with independent dietary checks and hard caps."""
+import hashlib
 import json
 import secrets
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import accounts
 import commerce
@@ -9,6 +12,19 @@ import confirmation
 import search
 from domain import CartLine, DIET_ALLOWED, Profile, check_cart
 from genie_intent import CITY_CENTRES
+
+INVITE_TTL = 3600
+MEALS = {
+    "breakfast": ("idli", "upma", "dosa", "poha", "vada"),
+    "lunch": ("thali", "biryani", "rice", "khichdi", "bowl"),
+    "snack": ("chaat", "puri", "roll", "pav", "salad"),
+    "dinner": ("thali", "biryani", "dal", "roti", "curry"),
+}
+
+
+def local_meal():
+    hour = datetime.now(ZoneInfo("Asia/Kolkata")).hour
+    return "breakfast" if hour < 11 else "lunch" if hour < 15 else "snack" if hour < 18 else "dinner"
 
 
 def init_schema(db):
@@ -18,14 +34,69 @@ def init_schema(db):
         draft TEXT NOT NULL,
         PRIMARY KEY (owner, mode)
     )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS party_invites (
+        owner TEXT REFERENCES users(id) NOT NULL,
+        mode TEXT NOT NULL,
+        participant INTEGER NOT NULL,
+        digest TEXT NOT NULL UNIQUE,
+        expires REAL NOT NULL,
+        PRIMARY KEY (owner, mode, participant)
+    )""")
 
 
 class Party:
     def __init__(self, service, token, mode):
-        self.service = service
-        self.db = service.db
-        self.owner, self.profile, _ = service.identity(token)
-        self.mode = mode
+        owner, profile, _ = service.identity(token)
+        self.bind(service, owner, profile, mode)
+
+    def bind(self, service, owner, profile, mode):
+        self.service, self.db = service, service.db
+        self.owner, self.profile, self.mode = owner, profile, mode
+
+    @classmethod
+    def from_invite(cls, service, token):
+        if not token or len(token) > 128 or not token.isascii():
+            raise PermissionError("invalid or expired invite")
+        digest = hashlib.sha256(token.encode("ascii")).hexdigest()
+        row = service.db.execute(
+            "SELECT i.owner, i.mode, i.participant, u.profile FROM party_invites i "
+            "JOIN users u ON u.id = i.owner WHERE i.digest = ? AND i.expires > ?",
+            (digest, time.time()),
+        ).fetchone()
+        if not row:
+            raise PermissionError("invalid or expired invite")
+        owner, mode, index, profile = row
+        party = cls.__new__(cls)
+        party.bind(service, owner, json.loads(profile), mode)
+        return party, index
+
+    def issue_invite(self, index):
+        with commerce.atomic(self.db):
+            draft = self.load()
+            self.require_configured(draft)
+            if index == 0:
+                raise ValueError("the account owner's cart cannot be shared")
+            self.participant(draft, index)
+            token = secrets.token_urlsafe(32)
+            expires = time.time() + INVITE_TTL
+            self.db.execute(
+                "INSERT INTO party_invites VALUES (?, ?, ?, ?, ?) ON CONFLICT(owner, mode, participant) "
+                "DO UPDATE SET digest = excluded.digest, expires = excluded.expires",
+                (self.owner, self.mode, index, hashlib.sha256(token.encode("ascii")).hexdigest(), expires),
+            )
+            return {"path": "/join#" + token, "expires": expires}
+
+    def revoke_invites(self, index=None):
+        if index is None:
+            self.db.execute("DELETE FROM party_invites WHERE owner = ? AND mode = ?", (self.owner, self.mode))
+        else:
+            self.db.execute("DELETE FROM party_invites WHERE owner = ? AND mode = ? AND participant = ?",
+                            (self.owner, self.mode, index))
+
+    def assigned_cart(self, snapshot, index):
+        person = snapshot["participants"][index]
+        # This allowlist excludes the host profile, owner ID, other diners and all receipts.
+        return {key: person[key] for key in ("name", "diet", "allergens", "budget_paise", "items", "total_paise")}
 
     def load(self):
         row = self.db.execute("SELECT draft FROM party_carts WHERE owner = ? AND mode = ?",
@@ -106,6 +177,8 @@ class Party:
             draft = self.load()
             if len(participants) < len(draft["lines"]) and any(draft["lines"][len(participants):]):
                 raise ValueError("remove dishes before removing their participant")
+            if participants != draft["participants"]:
+                self.revoke_invites()
             draft["participants"] = participants
             draft["lines"] = (draft["lines"] + [{} for _ in participants])[:len(participants)]
             self.changed(draft)
@@ -118,15 +191,19 @@ class Party:
 
     def set_line(self, index, dish_id, quantity):
         with commerce.atomic(self.db):
-            draft = self.load()
-            self.require_configured(draft)
-            self.participant(draft, index)
-            if quantity:
-                draft["lines"][index][dish_id] = quantity
-            else:
-                draft["lines"][index].pop(dish_id, None)
-            self.changed(draft)
-            return self.snapshot(draft)
+            return self.write_line(index, dish_id, quantity)
+
+    def write_line(self, index, dish_id, quantity):
+        """Update an assignment inside the caller's write transaction."""
+        draft = self.load()
+        self.require_configured(draft)
+        self.participant(draft, index)
+        if quantity:
+            draft["lines"][index][dish_id] = quantity
+        else:
+            draft["lines"][index].pop(dish_id, None)
+        self.changed(draft)
+        return self.snapshot(draft)
 
     @staticmethod
     def participant(draft, index):
@@ -155,18 +232,32 @@ class Party:
                   if item["id"] not in draft["lines"][index]]
         if preference == "mild":
             dishes = [(rid, item) for rid, item in dishes if item["spice_level"] <= 2]
+        meal = local_meal() if preference == "meal" else None
         titles = {"value": "Lowest price first", "fast": "Shortest estimated delivery first",
                   "mild": "Mild dishes, highest rated first", "rating": "Highest dish rating first"}
+        def meal_match(item):
+            return meal is not None and any(word in item["name"].casefold() for word in MEALS[meal])
+
         def rank(entry):
             item = entry[1]
+            if meal:
+                return (not meal_match(item), -item["rating"])
             return (
                 item["eta_minutes"] if item["eta_minutes"] is not None else item["prep_minutes"]
             ) if preference == "fast" else item["price_paise"] if preference == "value" else -item["rating"]
         dishes.sort(key=lambda pair: (rank(pair), pair[1]["price_paise"], pair[1]["id"]))
-        return [{
-            **item, "restaurant_name": self.service.restaurants[rid]["name"],
-            "reason": f"Fits the {profile.diet} diet, saved allergen exclusions and remaining budget. {titles[preference]}.",
-        } for rid, item in dishes[:limit]]
+        options = []
+        for rid, item in dishes[:limit]:
+            if meal:
+                rank_reason = (f"Dish name matches the {meal} shortlist for India time." if meal_match(item)
+                               else f"Eligible fallback outside the {meal} shortlist.")
+            else:
+                rank_reason = titles[preference] + "."
+            options.append({
+                **item, "restaurant_name": self.service.restaurants[rid]["name"],
+                "reason": f"Fits the {profile.diet} diet, saved allergen exclusions and remaining budget. {rank_reason}",
+            })
+        return options
 
     def preview(self):
         with commerce.atomic(self.db):
@@ -198,6 +289,7 @@ class Party:
             self.db.execute("INSERT INTO orders VALUES (?, ?, ?, ?, 0)",
                             (order_id, self.owner, json.dumps(snapshot), time.time()))
             draft["lines"] = [{} for _ in draft["participants"]]
+            self.revoke_invites()
             self.changed(draft)
             return {"order_id": order_id, "status": "PLACED", "simulated": True}
 
