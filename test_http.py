@@ -289,6 +289,105 @@ class HTTPIntegration(unittest.TestCase):
             results = list(pool.map(lambda _: place(), range(2)))
         self.assertEqual(sorted(results), [201, 400], results)
 
+    def party_config(self, budgets=(10000, 10000), mode="duo"):
+        people = [
+            {"name": "Host", "diet": "nonveg", "allergens": [], "budget": budgets[0]},
+            {"name": "Guest", "diet": "nonveg", "allergens": ["egg"], "budget": budgets[1]},
+        ]
+        if mode == "group":
+            people.append({"name": "Jain guest", "diet": "jain", "allergens": ["dairy"], "budget": 10000})
+        return self.client.put(f"/api/party/{mode}/participants", json={"participants": people})
+
+    def party_dishes(self):
+        shops, _, dishes = load_catalog(ROOT / "twiggy_genie_v1")
+        for shop in shops.values():
+            if shop["city"] != "Bengaluru" or not shop["is_open"]:
+                continue
+            rows = [dish for dish in dishes.values() if dish.restaurant_id == shop["id"]]
+            veg = next((d for d in rows if d.diet == "veg" and not {"peanut", "egg"} & d.allergens), None)
+            meat = next((d for d in rows if d.diet == "nonveg" and "egg" not in d.allergens), None)
+            city_rows = [dish for dish in dishes.values()
+                         if shops[dish.restaurant_id]["city"] == "Bengaluru" and shops[dish.restaurant_id]["is_open"]]
+            peanut = next(d for d in city_rows if d.diet in {"veg", "jain"} and "peanut" in d.allergens)
+            jain = next((d for d in rows if d.diet == "jain" and "dairy" not in d.allergens), None)
+            egg = next(d for d in city_rows if "egg" in d.allergens)
+            if all((veg, meat, peanut, jain, egg)):
+                return veg, meat, peanut, jain, egg
+        self.fail("synthetic catalogue has no restaurant for the dietary regression")
+
+    def party_item(self, mode, index, dish, quantity=1):
+        return self.client.put(f"/api/party/{mode}/participants/{index}/items/{dish.dish_id}",
+                               json={"quantity": quantity})
+
+    def test_party_budget_limits_and_isolated_recommendations(self):
+        self.use(self.token())
+        veg, meat, peanut, jain, egg = self.party_dishes()
+        under_price = (veg.price_paise - 1) / 100
+        self.party_config(budgets=(under_price, 10000), mode="group").raise_for_status()
+        self.assertEqual(self.party_item("group", 0, veg).status_code, 400)
+        self.party_config(mode="group").raise_for_status()
+        for participant, dish in [(0, meat), (0, peanut), (1, egg), (2, veg)]:
+            self.assertEqual(self.party_item("group", participant, dish).status_code, 400)
+        self.party_item("group", 0, veg).raise_for_status()
+        self.party_item("group", 1, meat).raise_for_status()
+        self.party_item("group", 2, jain).raise_for_status()
+        snapshot = self.client.get("/api/party/group").raise_for_status().json()
+        self.assertEqual([p["total_paise"] for p in snapshot["participants"]],
+                         [veg.price_paise, meat.price_paise, jain.price_paise])
+        recommendations = self.client.get("/api/party/group/participants/1/recommendations?preference=fast").raise_for_status().json()
+        self.assertTrue(recommendations)
+        self.assertTrue(all("egg" not in item["allergens"] and item["reason"] for item in recommendations))
+        self.assertEqual(self.party_config(budgets=(under_price, 10000), mode="group").status_code, 400)
+        self.assertEqual(self.client.get("/api/party/group").json()["total_paise"], snapshot["total_paise"])
+        self.assertEqual(self.client.get("/api/cart").json()["items"], [])
+        self.assertEqual(self.client.get("/api/party/duo").json()["items"], [])
+
+    def test_party_checkout_rotates_receipts_and_places_once(self):
+        token = self.token(budget=10000)
+        stranger = self.token()
+        self.use(token)
+        self.party_config().raise_for_status()
+        veg, meat, *_ = self.party_dishes()
+        self.party_item("duo", 0, veg, 200000 // veg.price_paise + 1).raise_for_status()
+        self.party_item("duo", 1, meat).raise_for_status()
+        def quote():
+            return self.client.post("/api/party/duo/preview").raise_for_status().json()["receipt"]
+
+        def confirm(receipt, confirmed=True):
+            return self.client.post("/api/party/duo/confirm", json={"receipt": receipt, "confirmed": confirmed})
+
+        stale = quote()
+        self.party_item("duo", 1, meat, 2).raise_for_status()
+        self.party_item("duo", 1, meat).raise_for_status()
+        self.assertEqual(confirm(stale).status_code, 400)
+        expired = quote()
+        with self.backend.session() as service:
+            service.db.execute("UPDATE party_carts SET draft = json_set(draft, '$.approval.expires', 0) WHERE owner = ? AND mode = 'duo'",
+                               (service.identity(token)[0],))
+        self.assertEqual(confirm(expired).status_code, 400)
+        current = quote()
+        self.use(stranger)
+        self.assertEqual(confirm(current).status_code, 400)
+        self.assertEqual(self.client.get("/api/party/duo").json()["items"], [])
+        self.use(token)
+        self.assertEqual(confirm(current, False).status_code, 400)
+        extra = confirm(current).raise_for_status().json()
+        self.assertEqual(extra["stage"], 2)
+        self.assertEqual(confirm(current).status_code, 400)
+
+        def place(_):
+            with httpx.Client(base_url=self.url, headers={"Authorization": f"Bearer {token}"}) as client:
+                return client.post("/api/party/duo/confirm", json={"receipt": extra["receipt"], "confirmed": True})
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(place, range(2)))
+        self.assertEqual(sorted(r.status_code for r in results), [200, 400])
+        order_id = next(r.json()["order_id"] for r in results if r.is_success)
+        self.assertEqual(self.client.get(f"/api/orders/{order_id}").raise_for_status().json()["status"], "PLACED")
+        self.assertEqual(self.client.get("/api/party/duo").json()["items"], [])
+        self.use(stranger)
+        self.assertEqual(self.client.get(f"/api/orders/{order_id}").status_code, 400)
+
     def test_streamable_http_tools(self):
         self.assertEqual(self.client.post("/mcp").status_code, 401)
         token = self.token(budget=10000)

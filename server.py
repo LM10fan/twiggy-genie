@@ -16,6 +16,8 @@ import accounts
 import commerce
 import genie
 from genie_routes import attach_genie
+from party import init_schema as init_party_schema
+from party_routes import attach_party
 from api_models import (
     Cancellation, CartAdd, CartEdit, CartSummary, Checkout, Credentials,
     DishResult, MenuFilters, Placement, Preview, ProfileData, ProfileInput,
@@ -77,6 +79,7 @@ def create_app(database=None, *, backend=None):
             accounts.init_schema(service.db)
             commerce.init_schema(service.db)
             genie.init_schema(service.db)
+            init_party_schema(service.db)
         async with mcp.session_manager.run():
             yield
 
@@ -212,5 +215,6 @@ def create_app(database=None, *, backend=None):
 
     # The SDK already routes /mcp. Mount at the root after the explicit REST routes.
     attach_genie(app, backend, authenticate, ROOT / "web")
+    attach_party(app, backend, authenticate, ROOT / "web")
     app.mount("/", authenticated_mcp)
     return app

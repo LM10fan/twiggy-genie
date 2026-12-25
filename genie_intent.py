@@ -44,7 +44,7 @@ class Request:
     less_spicy: bool = False
 
     def identified(self):
-        return bool(self.filters or self.dish or self.category or self.restaurant or self.maximum is not None)
+        return bool(self.filters or self.dish or self.category or self.restaurant or self.less_spicy or self.maximum is not None)
 
     def matches(self, dish):
         name = clean(dish["name"])

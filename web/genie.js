@@ -88,7 +88,11 @@ async function track(orderId) {
           terminal = true;
         }
         if (type !== "order_status") return;
-        if (previous !== data.status) message(`Order update · ${data.status.replaceAll("_", " ")}`);
+        if (previous !== data.status) {
+          const update = `Order update · ${data.status.replaceAll("_", " ")}`;
+          message(update);
+          if ($("party-order")?.textContent) $("party-order").textContent = `${update} · ${orderId}`;
+        }
         previous = data.status;
         terminal = ["DELIVERED", "CANCELLED"].includes(data.status);
       });
@@ -165,7 +169,7 @@ async function openWorkspace() {
   $("profile").textContent = `${profile.city} · ${profile.diet} · budget ${rupees.format(profile.budget_paise / 100)}`;
   renderCart(cart);
   $("welcome").hidden = true;
-  $("workspace").hidden = $("logout").hidden = false;
+  $("workspace").hidden = $("logout").hidden = $("ordering-modes").hidden = false;
   $("message").focus();
 }
 
@@ -181,6 +185,10 @@ async function start(path, body) {
   }
 }
 
+$("solo-suggestions").addEventListener("click", event => {
+  const button = event.target.closest("button[data-prompt]");
+  if (button) void send(button.dataset.prompt);
+});
 $("demo").addEventListener("submit", event => {
   event.preventDefault();
   void start("/api/eval/token", profileFields());

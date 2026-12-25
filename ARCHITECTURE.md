@@ -73,3 +73,9 @@ For the walkthrough, explain the difference between the first-run ambiguity bug 
 `storage.py` returns a standard SQLite connection for local execution or opens an official libSQL connection directly to the remote primary. All account and commerce SQL is shared. A checkout's `BEGIN IMMEDIATE`, snapshot read, conditional preview delete, order insertion and cart clear run through the same connection. The remote connection commits or rolls back before it closes. Fault injection and concurrent requests test rollback and exactly-once consumption over both storage paths.
 
 A Vercel instance can terminate between requests. App startup creates missing tables, while profiles, bearer sessions, carts, previews, approvals and orders live in Turso. A tracking request authenticates the owner on each connection and reads the current status from its durable order timestamp. The browser opens a fresh SSE request after each bounded stream and suppresses duplicate status messages.
+
+## Participant ordering
+
+`party_routes.py` exposes owner-authenticated party endpoints separately from the existing Solo API and eight tool contracts. `party_carts` stores one draft per account and mode. The backend validates each assigned line against that participant's rules, then enforces one restaurant across the combined cart. Guest restrictions apply to their assigned dishes. Account diet and allergens form a floor for the host's meal. Ingredient metadata describes the synthetic dishes and does not model cross-contact.
+
+`party.py` reuses the existing transaction and confirmation helpers. A preview binds the mode, participant restrictions, revision, prices and assignments. Edits rotate the revision even when the cart is restored to its prior contents. The first approval for an elevated total rotates the receipt. The last approval atomically consumes the preview, inserts the owner-scoped order and clears only the party cart. Solo cart and MCP behavior use their existing paths.

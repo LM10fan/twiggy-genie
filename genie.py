@@ -311,7 +311,19 @@ class Genie:
                 f"{index}. {option['name']} at {shop['name']} · {money(option['price_paise'])}"
                 for index, (shop, option) in enumerate(choices, 1)
             )
-            return await self.reply(f"{options}\nWhich would you like to add? You can say “first one”.", "suggestions")
+            reasons = ["your saved diet and allergen preferences"]
+            if request.less_spicy:
+                reasons.append("a spice level of 2 or less")
+            if remaining is not None:
+                reasons.append("your remaining budget")
+            if filters.get("max_eta") is not None:
+                reasons.append(f"an estimated delivery time of {filters['max_eta']} minutes or less")
+            why = ", ".join(reasons)
+            return await self.reply(
+                f"{options}\nThese fit {why}. Options are sorted by price."
+                "\nWhich would you like to add? You can say “first one”.",
+                "suggestions",
+            )
         updated = await self.call("add_to_cart", dish_id=dish["id"], quantity=request.count)
         await self.cart_event(updated)
         eta = f" Estimated delivery is {dish['eta_minutes']} minutes from the reference location." if dish["eta_minutes"] is not None else ""

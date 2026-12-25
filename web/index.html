@@ -6,15 +6,16 @@
   <title>Twiggy Genie · Food ordering simulator</title>
   <link rel="stylesheet" href="/genie.css">
   <script src="/genie.js" defer></script>
+  <script src="/party.js" defer></script>
 </head>
 <body>
   <header>
-    <div><span class="brand">Twiggy Genie</span><span class="simulation">Simulated orders</span></div>
+    <div class="mark"><span class="brand-icon" aria-hidden="true">T</span><span class="brand">Twiggy Genie</span><span class="simulation">Simulator</span></div>
     <button id="logout" type="button" hidden>Sign out</button>
   </header>
   <main>
     <section id="welcome">
-      <h1>What are you hungry for?</h1>
+      <div class="hero"><h1>What are you hungry for?</h1><p>Order for yourself or plan a meal together. Find dishes that match everyone’s preferences.</p></div>
       <form id="demo">
         <h2>Try the demo</h2>
         <div class="fields">
@@ -39,9 +40,19 @@
         </form>
       </details>
     </section>
+    <nav id="ordering-modes" aria-label="Ordering mode" hidden>
+      <button type="button" data-mode="solo" aria-pressed="true">Solo</button>
+      <button type="button" data-mode="duo" aria-pressed="false">Duo</button>
+      <button type="button" data-mode="group" aria-pressed="false">Group</button>
+    </nav>
     <section id="workspace" hidden>
       <div class="conversation">
         <div class="section-head"><h1>Your conversation</h1><span id="profile"></span></div>
+        <div id="solo-suggestions" class="actions" aria-label="Try a recommendation">
+          <button class="quiet" type="button" data-prompt="show vegetarian dishes under ₹300">Under ₹300</button>
+          <button class="quiet" type="button" data-prompt="show mild dishes">Mild options</button>
+          <button class="quiet" type="button" data-prompt="show dishes within 30 minutes">Within 30 min</button>
+        </div>
         <div id="messages" role="log" aria-live="polite"></div>
         <div id="approval" hidden>
           <button type="button" class="primary" id="yes">Yes, place order</button>
@@ -61,6 +72,47 @@
           <summary>Tool calls</summary>
           <ol id="trace"></ol>
         </details>
+      </aside>
+    </section>
+    <section id="party-workspace" hidden>
+      <div class="party-main">
+        <h1 id="party-title">Order together</h1>
+        <p class="muted">One restaurant, separate meals. Set each diner’s budget and food restrictions before choosing dishes.</p>
+        <form id="party-config">
+          <div id="participants"></div>
+          <div class="actions">
+            <button type="button" id="add-person">Add participant</button>
+            <button class="primary">Save preferences</button>
+          </div>
+        </form>
+        <section class="recommendation-panel">
+          <h2>Find a dish</h2>
+          <form id="recommend">
+            <label>Participant <select id="recommend-person"></select></label>
+            <label>Prioritize
+              <select id="preference">
+                <option value="value">Best value</option><option value="fast">Fast delivery</option>
+                <option value="mild">Mild dishes</option><option value="rating">Highest rated</option>
+              </select>
+            </label>
+            <button class="primary">Get recommendations</button>
+          </form>
+          <p id="recommend-note" class="muted" aria-live="polite"></p>
+          <div id="recommendations"></div>
+        </section>
+      </div>
+      <aside aria-label="Combined cart">
+        <h2>Combined cart</h2>
+        <div id="party-cart" aria-live="polite"></div>
+        <strong id="party-total"></strong>
+        <button class="primary checkout" type="button" id="party-preview">Review simulated order</button>
+        <section id="party-approval" hidden aria-live="polite">
+          <h3 id="party-approval-title">Review order</h3>
+          <p id="party-approval-copy"></p>
+          <button class="primary checkout" type="button" id="party-yes">Place simulated order</button>
+          <button type="button" id="party-no">Keep editing</button>
+        </section>
+        <p id="party-order" aria-live="polite"></p>
       </aside>
     </section>
     <p id="error" role="alert" hidden></p>

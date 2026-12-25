@@ -5,7 +5,7 @@ RUN groupadd --system twiggy && useradd --system --gid twiggy twiggy \
     && install -d -o twiggy -g twiggy /data
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY accounts.py api_models.py commerce.py confirmation.py dataset.py domain.py genie.py genie_intent.py genie_routes.py mcp_tools.py search.py server.py service.py storage.py ./
+COPY accounts.py api_models.py commerce.py confirmation.py dataset.py domain.py genie.py genie_intent.py genie_routes.py mcp_tools.py party.py party_routes.py search.py server.py service.py storage.py ./
 COPY web ./web
 COPY twiggy_genie_v1/restaurants.json twiggy_genie_v1/dishes.json ./twiggy_genie_v1/
 USER twiggy

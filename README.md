@@ -65,6 +65,14 @@ The eight exact names are `search_restaurants`, `get_menu`, `add_to_cart`, `view
 
 The M4 brief specifies natural-language ordering on the same tools, multi-turn edits, a clarifying question, and approval after a preview. It lists LLM tool calling in the suggested stack. Genie uses a deterministic language parser and calls the same MCP endpoint through the official SDK. It supports common ordering, filtering, quantity, swap, and tracking phrases. It can miss paraphrases outside the parser's vocabulary. For ETA, the browser uses a city-centre estimate unless the chat API supplies coordinates. Cart edits use the same commerce service as REST. The trace includes those two edit actions alongside the MCP calls.
 
+## Solo, Duo, and Group ordering
+
+Solo uses the existing Genie chat. Its suggestion buttons ask for budget, spice, or delivery-time matches. Duo supports two diners, while Group supports three to eight. The account owner saves the participants' preferences, picks a recommendation priority for each diner, and adds dishes to a combined cart. Recommendation cards explain the dietary, allergen, budget, and ranking checks using the supplied dataset. ETA uses the city centre as a reference.
+
+Each participant has a hard budget and independent diet and allergen rules. The account owner's saved restrictions still apply to their own meal. The first dish selects the restaurant for the entire order. A new cart or preference edit requires a fresh preview. A combined total above the account budget or ₹2,000 requires a separate extra-spend approval. All orders are simulated.
+
+The review deployment uses a separate Vercel project and temporary SQLite. Preview sessions and carts can reset when a Function instance is recycled. The production application and its Turso database are independent of the review environment.
+
 ## Measured evaluation
 
 Run the server on a clean local test database, then run:
@@ -97,7 +105,7 @@ The runner sends all 40 original prompts verbatim through the HTTP chat API. It 
 
 ## Verification and feature status
 
-Run `python -m unittest -v`. All 40 tests passed with local SQLite and again with the HTTP integration tests pointed at a separately running libSQL server. The 33 original tests and seven integration tests cover account and commerce routes, all eight MCP tools, invalid, expired and reused checkout IDs, stale and cross-account chat approvals, atomic swaps, catalogue injection resistance, owner-scoped order memory, order SSE, forced checkout rollback, and simultaneous confirmation consumption. Restarting both the application and local libSQL daemon preserved an existing bearer session, profile, and cart. To reproduce the remote integration run, point `TWIGGY_TEST_LIBSQL_URL` at a disposable loopback `sqld` server and run the same suite.
+Run `python -m unittest -v`. All 42 tests passed with local SQLite and again with the HTTP integration tests pointed at a separately running libSQL server. The 33 original tests and nine integration tests cover account and commerce routes, all eight MCP tools, invalid, expired and reused checkout IDs, stale and cross-account chat approvals, atomic swaps, catalogue injection resistance, owner-scoped order memory, order SSE, forced checkout rollback, and simultaneous confirmation consumption. Restarting both the application and local libSQL daemon preserved an existing bearer session, profile, and cart. To reproduce the remote integration run, point `TWIGGY_TEST_LIBSQL_URL` at a disposable loopback `sqld` server and run the same suite.
 
 | Brief item | Status |
 | --- | --- |
